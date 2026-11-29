@@ -15,56 +15,27 @@ const getPersonalizedRecommendations = asyncHandler(async (req, res) => {
 
   let products = [];
 
-  {
-    // Primary: gợi ý theo cluster KMeans của user
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { clusterId: true },
-    });
-
-    if (user?.clusterId) {
-      const clusterUsers = await prisma.user.findMany({
-        where: { clusterId: user.clusterId },
-        select: { id: true },
-      });
-      const userIds = clusterUsers.map((u) => u.id);
-
-      if (userIds.length > 0) {
-        const clusterOrders = await prisma.orderItem.findMany({
-          where: { order: { userId: { in: userIds }, status: { not: 'CANCELLED' } } },
-          include: {
-            product: { select: { id: true, name: true, slug: true, price: true, discountPrice: true, images: true, rating: true, soldCount: true } },
-          },
-          orderBy: { order: { createdAt: 'desc' } },
-          take: 20,
-        });
-
-        const productMap = new Map();
-        for (const item of clusterOrders) {
-          if (!productMap.has(item.product.id)) {
-            productMap.set(item.product.id, { ...item.product, score: 0 });
-          }
-          productMap.get(item.product.id).score += item.quantity;
-        }
-        products = Array.from(productMap.values()).sort((a, b) => b.score - a.score).slice(0, 10);
-      }
-    }
-  }
-
-  // Fallback: popular products
-  if (products.length < 10) {
-    const existingIds = new Set(products.map((p) => p.id));
-    const popular = await prisma.product.findMany({
-      where: {
-        isActive: true, stock: { gt: 0 },
-        id: { notIn: [...existingIds] },
-      },
-      orderBy: [{ soldCount: 'desc' }, { rating: 'desc' }],
-      take: 10 - products.length,
-      select: { id: true, name: true, slug: true, price: true, discountPrice: true, images: true, rating: true, soldCount: true },
-    });
-    products.push(...popular);
-  }
+  // Fallback: popular products (no KMeans cluster lookup)
+  const existingIds = new Set();
+  const popular = await prisma.product.findMany({
+    where: {
+      isActive: true, stock: { gt: 0 },
+      id: { notIn: [...existingIds] },
+    },
+    orderBy: [{ soldCount: 'desc' }, { rating: 'desc' }],
+    take: 10,
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      price: true,
+      discountPrice: true,
+      images: true,
+      rating: true,
+      soldCount: true,
+    },
+  });
+  products = popular;
 
   await cacheSet(cacheKey, { recommendations: products.slice(0, 10) }, 600);
 
@@ -138,7 +109,7 @@ const getTrendingProducts = asyncHandler(async (req, res) => {
 const getClusterRecommendations = asyncHandler(async (req, res) => {
   const { clusterId } = req.params;
 
-  // Get top products purchased by users in this cluster
+  // Get top products purchased by users in this cluster (without KMeans)
   const clusterUsers = await prisma.user.findMany({
     where: { clusterId },
     select: { id: true },

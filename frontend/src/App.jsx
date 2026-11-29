@@ -36,7 +36,6 @@ const ProductsManagePage = React.lazy(() => import('./pages/admin/ProductsManage
 const CategoriesManagePage = React.lazy(() => import('./pages/admin/CategoriesManagePage'));
 const OrdersManagePage = React.lazy(() => import('./pages/admin/OrdersManagePage'));
 const UsersManagePage = React.lazy(() => import('./pages/admin/UsersManagePage'));
-const ClustersPage = React.lazy(() => import('./pages/admin/ClustersPage'));
 const SettingsPage = React.lazy(() => import('./pages/admin/SettingsPage'));
 const PartnersManagePage = React.lazy(() => import('./pages/admin/PartnersManagePage'));
 const CouponsPage = React.lazy(() => import('./pages/admin/CouponsPage'));
@@ -45,7 +44,6 @@ const FlashSaleManagementPage = React.lazy(() => import('./pages/admin/FlashSale
 const RefundManagementPage = React.lazy(() => import('./pages/admin/RefundManagementPage'));
 const ViolationManagementPage = React.lazy(() => import('./pages/admin/ViolationManagementPage'));
 const AuditLogPage = React.lazy(() => import('./pages/admin/AuditLogPage'));
-const MLTestPage = React.lazy(() => import('./pages/admin/MLTestPage'));
 
 // Lazy-loaded partner pages
 const PartnerDashboardPage = React.lazy(() => import('./pages/partner/PartnerDashboardPage'));
@@ -169,8 +167,6 @@ function App() {
         <Route path="refunds" element={<Suspense fallback={<RouteFallback />}><RefundManagementPage /></Suspense>} />
         <Route path="violations" element={<Suspense fallback={<RouteFallback />}><ViolationManagementPage /></Suspense>} />
         <Route path="audit" element={<Suspense fallback={<RouteFallback />}><AuditLogPage /></Suspense>} />
-        <Route path="clusters" element={<Suspense fallback={<RouteFallback />}><ClustersPage /></Suspense>} />
-        <Route path="ml-test" element={<Suspense fallback={<RouteFallback />}><MLTestPage /></Suspense>} />
         <Route path="settings" element={<Suspense fallback={<RouteFallback />}><SettingsPage /></Suspense>} />
       </Route>
     </Routes>

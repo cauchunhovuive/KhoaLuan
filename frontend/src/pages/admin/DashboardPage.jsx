@@ -4,7 +4,7 @@ import {
   FiUsers, FiPackage, FiShoppingBag, FiGrid, FiTrendingUp, FiArrowUpRight,
   FiBarChart2, FiPieChart, FiActivity, FiUserPlus,
   FiRefreshCw, FiCalendar, FiCpu, FiCheckCircle, FiXCircle,
-  FiZap, FiClock, FiLayers,
+  FiZap, FiClock,
 } from 'react-icons/fi';
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -523,19 +523,6 @@ const MLMetricsPanel = ({ mlHealth }) => {
         </div>
       )}
 
-      {/* Action Links */}
-      <div className="flex items-center space-x-3">
-        <Link to="/admin/clusters"
-          className="flex items-center space-x-1.5 text-xs font-medium text-violet-600 hover:text-violet-700 bg-violet-50 px-3.5 py-2 rounded-xl hover:bg-violet-100 transition-colors">
-          <FiLayers className="text-xs" />
-          <span>Phân cụm KH</span>
-        </Link>
-        <Link to="/admin/ml-test"
-          className="flex items-center space-x-1.5 text-xs font-medium text-emerald-600 hover:text-emerald-700 bg-emerald-50 px-3.5 py-2 rounded-xl hover:bg-emerald-100 transition-colors">
-          <FiActivity className="text-xs" />
-          <span>Kiểm tra ML</span>
-        </Link>
-      </div>
     </div>
   );
 };
@@ -845,36 +832,6 @@ const DashboardPage = () => {
           fullWidth
         >
           <MLMetricsPanel mlHealth={mlHealthy} />
-        </GlassSection>
-
-        {/* ── Phân cụm khách hàng ── */}
-        <GlassSection
-          icon={FiLayers} iconBg="bg-purple-100" iconColor="text-purple-600"
-          title="Phân cụm khách hàng"
-          subtitle={`${stats.clusterStats?.length || 0} nhóm`}
-          action={
-            <Link to="/admin/clusters" className="text-xs font-medium text-primary-600 hover:text-primary-700 flex items-center space-x-0.5">
-              <span>Chi tiết</span>
-              <FiArrowUpRight className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-            </Link>
-          }
-        >
-          <div className="p-5 space-y-3">
-            {stats.clusterStats?.map((cluster) => (
-              <div key={cluster.id} className="flex items-center justify-between p-3 rounded-xl bg-surface-secondary hover:bg-surface-tertiary transition-colors">
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${cluster.color}20` }}>
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cluster.color }} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-ink">{cluster.name}</p>
-                    <p className="text-xs text-ink-tertiary">{cluster.percentage}% khách hàng</p>
-                  </div>
-                </div>
-                <span className="text-sm font-bold text-ink">{cluster.userCount}</span>
-              </div>
-            ))}
-          </div>
         </GlassSection>
 
         {/* ── Sản phẩm bán chạy ── */}

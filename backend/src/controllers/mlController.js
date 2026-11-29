@@ -128,45 +128,6 @@ async function enrichRecommendations(recommendations) {
     .filter(Boolean);
 }
 
-// @desc    Train session model with recent view logs
-// @route   POST /api/ml/session/train
-const trainSessionModel = asyncHandler(async (req, res) => {
-  let recentViews = [];
-  try {
-    if (prisma.productView) {
-      recentViews = await prisma.productView.findMany({
-        take: 10000,
-        orderBy: { createdAt: 'desc' },
-        select: { userId: true, productId: true, createdAt: true },
-      });
-    }
-  } catch (e) {
-    // ProductView model may not exist yet
-  }
-
-  if (recentViews.length === 0) {
-    return res.json({ success: true, data: { message: 'Chưa có dữ liệu lượt xem sản phẩm. Hãy truy cập trang sản phẩm để thu thập dữ liệu.', trained: false } });
-  }
-
-  const result = await mlService.callML('/session/train', 'POST', {
-    force: req.body?.force === true,
-    view_logs: recentViews.map(v => ({
-      user_id: v.userId,
-      product_id: v.productId,
-      timestamp: v.createdAt.toISOString(),
-    })),
-  });
-
-  res.json({
-    success: true,
-    data: {
-      message: 'Session model trained',
-      n_views: recentViews.length,
-      trained: result.success,
-    },
-  });
-});
-
 // ============================================================
 // ML Service Health & Info
 // ============================================================
@@ -188,6 +149,5 @@ const getMLHealth = asyncHandler(async (req, res) => {
 
 module.exports = {
   getSessionRecommendations,
-  trainSessionModel,
   getMLHealth,
 };

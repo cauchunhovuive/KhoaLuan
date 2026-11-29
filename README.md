@@ -83,7 +83,6 @@
 ┌────────────────────────────────────────────────────────────────────────┐
 │                     Frontend Web (React + Vite + Tailwind)             │
 │                  http://localhost:3000                                 │
-│                   + Mobile App (React Native + Expo)                   │
 ├────────────────────────────────────────────────────────────────────────┤
 │              Backend API (Node.js + Express + Prisma ORM)              │
 │                  http://localhost:5000                                 │
@@ -173,7 +172,7 @@ TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
 # ML Health
 curl -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/ml/health
 
-# Chạy bộ test ML (health, info, train session, clustering, trending, recommend)
+# Chạy bộ test ML (health, info, train session, , trending, recommend)
 docker exec khoaluan-backend sh -c "node prisma/test-ml-all.js"
 ```
 
@@ -182,7 +181,7 @@ docker exec khoaluan-backend sh -c "node prisma/test-ml-all.js"
 ```bash
 cd backend/ml
 pip install -r requirements.txt
-uvicorn clustering.api:app --host 0.0.0.0 --port 8000 --reload
+uvicorn .api:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 ---
@@ -207,7 +206,7 @@ Admin có toàn quyền quản lý hệ thống qua dashboard. **Admin không qu
 | 👥 **Quản lý người dùng** | Xem, sửa, phân quyền người dùng (10/trang) |
 | 🤝 **Quản lý đối tác** | Phê duyệt / từ chối đối tác mới đăng ký |
 | 🎯 **Phân cụm khách hàng** | Tạo nhóm, chạy phân cụm K-Means/RFM qua ML Service |
-| 🧪 **Kiểm tra ML** | Chạy tự động các bước: health, train session, clustering, trending, recommend |
+| 🧪 **Kiểm tra ML** | Chạy tự động các bước: health, train session, , trending, recommend |
 | 🏆 **Mã giảm giá** | CRUD mã giảm giá, theo dõi lượt sử dụng (10/trang) |
 | 🖼️ **Banner** | Quản lý banner trang chủ (vị trí, link, màu nền) |
 | ⚡ **Flash Sale** | Tạo sự kiện flash sale, thêm/xóa sản phẩm |
@@ -215,7 +214,7 @@ Admin có toàn quyền quản lý hệ thống qua dashboard. **Admin không qu
 | 🚨 **Vi phạm** | Xử lý báo cáo vi phạm shop/sản phẩm (10/trang) |
 | 📝 **Audit Log** | Xem lịch sử hành động quan trọng (10/trang) |
 | 🔔 **Thông báo** | Xem thông báo hệ thống (poll 30s) |
-| ⚙️ **Cài đặt** | Cấu hình hệ thống (tên site, phí ship, clustering...) |
+| ⚙️ **Cài đặt** | Cấu hình hệ thống (tên site, phí ship, ...) |
 
 ### 🟡 Đối tác kinh doanh (Partner)
 
@@ -330,7 +329,6 @@ UI gọi `/session/recommend` liên tục; backend ML tự kiểm tra dữ liệ
 |-------|-----------|
 | **Frontend Web** | React 18 + Vite + Redux Toolkit + Tailwind CSS + React Router + Recharts + Chart.js + react-hot-toast + react-icons + Fontsource Geist |
 | **Frontend Components** | LazyImage (IntersectionObserver + blur-up), ChatFloating (chat với shop), CouponsPage (voucher + save), code splitting (React.lazy), chunk optimization (Vite manualChunks) |
-| **Mobile App** | React Native + Expo + React Navigation + Redux Toolkit + Axios |
 | **Backend API** | Node.js + Express.js + Prisma ORM + JWT + bcryptjs + ioredis + Winston + Morgan + Helmet + express-rate-limit + Joi |
 | **ML Service** | Python + FastAPI + scikit-learn (K-Means, RFM, StandardScaler) + NumPy + Pandas + Uvicorn |
 | **Database** | PostgreSQL 15 (Alpine) |
@@ -402,9 +400,9 @@ KHOALUAN/
 │   └── ml/                               # ML Service (Python)
 │       ├── Dockerfile.ml
 │       ├── requirements.txt
-│       ├── clustering/
-│       │   ├── api.py                    # FastAPI endpoints: clustering + session
-│       │   ├── clustering_service.py     # RFM + K-Means
+│       ├── /
+│       │   ├── api.py                    # FastAPI endpoints:  + session
+│       │   ├── _service.py     # RFM + K-Means
 │       │   └── __init__.py
 │       └── session/
 │           ├── session_recommender.py     # Co-occurrence + Sequence + HSP/RIC
@@ -440,15 +438,6 @@ KHOALUAN/
 │           ├── partner/ (7 trang: Dashboard, Products, Orders...)
 │           ├── auth/ (LoginPage, RegisterPage, GoogleCallbackPage)
 │           └── ... (Home, Products, Cart, Checkout, Orders...)
-│
-├── mobile/                               # Mobile App (React Native + Expo)
-│   ├── App.js
-│   ├── app.json
-│   ├── package.json
-│   └── src/
-│       ├── navigation/RootNavigator.js
-│       ├── store/index.js
-│       └── screens/ (auth, customer, admin)
 │
 ├── docker-compose.yml                    # 5 services
 ├── .gitignore
@@ -661,20 +650,19 @@ Recommendation → User?, Cluster?, Product (score, reason)
 18. **Thông báo realtime** — Poll 30s cho admin
 19. **Redis Caching** — Cache sản phẩm, gợi ý, trending
 20. **Rate Limiting** — Giới hạn request
-21. **Mobile App** — React Native + Expo (iOS/Android)
-22. **Premium UI toàn diện** — Geist font, glass effects (glass-island), double-bezel cards, skeleton shimmer, stagger animations, custom cubic-bezier transitions
-23. **Phân trang đồng bộ** — 10 items/trang
-24. **Floating Chat Widget** — Glass-morphism panel, luôn sẵn sàng trên mọi trang
-25. **Lazy Image Loading** — IntersectionObserver + blur-up transition, skeleton placeholder
-26. **Code Splitting** — React.lazy() cho 25+ admin/partner routes, Suspense fallback
-27. **Chunk Optimization** — Tách recharts/react-icons thành chunk riêng, tăng cache hit
-28. **Vietsub toàn bộ Admin ML** — ML Test, Clusters tiếng Việt
-29. **Kho voucher cho user** — Trang /coupons với tab Tất cả/Đã lưu, lọc theo loại, copy mã, đếm ngược hết hạn, skeleton loading
-30. **Avatar upload** — Chọn ảnh → FileReader base64 → dispatch updateProfile, validate file type & size, spinner loading
-31. **Order stats realtime** — Tổng đơn, hoàn thành, đã huỷ từ API, dùng pagination.total chính xác
-32. **HomePage filter pills** — Mùa hè, Mới nhất, Bán chạy, Đánh giá cao, AI Đề xuất — kết nối API sorting thật
-33. **PartnerLayout frame** — max-w-7xl container giới hạn hiển thị trên màn hình rộng
-34. **Loading skeleton cho CouponsPage** — FullPageSkeleton với hero + tabs + filters + card shimmer
+21. **Premium UI toàn diện** — Geist font, glass effects (glass-island), double-bezel cards, skeleton shimmer, stagger animations, custom cubic-bezier transitions
+22. **Phân trang đồng bộ** — 10 items/trang
+23. **Floating Chat Widget** — Glass-morphism panel, luôn sẵn sàng trên mọi trang
+24. **Lazy Image Loading** — IntersectionObserver + blur-up transition, skeleton placeholder
+25. **Code Splitting** — React.lazy() cho 25+ admin/partner routes, Suspense fallback
+26. **Chunk Optimization** — Tách recharts/react-icons thành chunk riêng, tăng cache hit
+27. **Vietsub toàn bộ Admin ML** — ML Test, Clusters tiếng Việt
+28. **Kho voucher cho user** — Trang /coupons với tab Tất cả/Đã lưu, lọc theo loại, copy mã, đếm ngược hết hạn, skeleton loading
+29. **Avatar upload** — Chọn ảnh → FileReader base64 → dispatch updateProfile, validate file type & size, spinner loading
+30. **Order stats realtime** — Tổng đơn, hoàn thành, đã huỷ từ API, dùng pagination.total chính xác
+31. **HomePage filter pills** — Mùa hè, Mới nhất, Bán chạy, Đánh giá cao, AI Đề xuất — kết nối API sorting thật
+32. **PartnerLayout frame** — max-w-7xl container giới hạn hiển thị trên màn hình rộng
+33. **Loading skeleton cho CouponsPage** — FullPageSkeleton với hero + tabs + filters + card shimmer
 
 ---
 

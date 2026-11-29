@@ -5,7 +5,7 @@
  */
 
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:8000';
-const REQUEST_TIMEOUT = 180000; // 180s timeout (session train / clustering cần >60s)
+const REQUEST_TIMEOUT = 180000; // 180s timeout (session train cần >60s)
 
 const logger = require('../config/logger');
 
@@ -54,44 +54,8 @@ async function getServiceInfo() {
   return callML('/info');
 }
 
-/**
- * Get cluster profiles from ML service
- */
-async function getClusterProfiles() {
-  const result = await callML('/cluster/profiles');
-  if (result.success) return result.data || [];
-  return [];
-}
-
-/**
- * Get cluster stats from ML service
- */
-async function getClusterStats() {
-  const result = await callML('/cluster/stats');
-  if (result.success) return result.data || [];
-  return [];
-}
-
-/**
- * Run clustering on the ML service
- */
-async function runClustering(orders) {
-  const result = await callML('/cluster/run', 'POST', {
-    orders: orders.map(o => ({
-      user_id: o.user_id,
-      total_amount: o.total_amount,
-      created_at: o.created_at,
-    })),
-    n_clusters: 4,
-  });
-  return result;
-}
-
 module.exports = {
   checkHealth,
   getServiceInfo,
-  getClusterProfiles,
-  getClusterStats,
-  runClustering,
   callML,
 };

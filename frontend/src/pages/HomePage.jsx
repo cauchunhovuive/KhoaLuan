@@ -208,9 +208,9 @@ const HomePage = () => {
 
   const features = [
     { icon: FiTrendingUp, title: 'Gợi ý thông minh', desc: 'AI phân tích hành vi mua sắm, gợi ý sản phẩm phù hợp nhất với bạn.', color: 'primary' },
-    { icon: FiLayers, title: 'Phân cụm khách hàng', desc: 'Nhóm khách hàng theo hành vi, cá nhân hóa trải nghiệm từng nhóm.', color: 'violet' },
     { icon: FiShoppingBag, title: 'Đa dạng sản phẩm', desc: 'Hàng ngàn sản phẩm chất lượng từ các thương hiệu uy tín.', color: 'emerald' },
     { icon: FiAward, title: 'Ưu đãi độc quyền', desc: 'Khuyến mãi và flash sale dành riêng cho bạn dựa trên sở thích.', color: 'amber' },
+    { icon: FiClock, title: 'Giao hàng nhanh', desc: 'Giao hàng đến tay nhanh chóng và theo dõi đơn hàng.', color: 'blue' },
   ];
 
   return (
@@ -436,12 +436,8 @@ const HomePage = () => {
               </div>
             )}
 
-            {/* ML engine attribution */}
+            {/* ML engine attribution - session-based recommendations */}
             <div className="flex items-center justify-center mt-8 space-x-4 text-xs text-ink-tertiary">
-              <div className="flex items-center space-x-1.5">
-                <span className="w-1 h-1 rounded-full bg-primary-400" />
-                <span>Phân cụm KMeans</span>
-              </div>
               <div className="flex items-center space-x-1.5">
                 <span className="w-1 h-1 rounded-full bg-violet-400" />
                 <span>Session-Based</span>

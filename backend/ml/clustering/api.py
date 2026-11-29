@@ -1,6 +1,7 @@
-"""
-FastAPI ML Service - AI Recommendation Engine
-Clustering (KMeans) + Session-based
+"""FastAPI ML Service - Session-based Recommendation Engine
+
+Session-based recommendation using Co-occurrence, Sequence, HSP, RIC strategies.
+No K-Means clustering.
 """
 
 from fastapi import FastAPI, HTTPException, Query
@@ -15,12 +16,6 @@ from datetime import datetime, timezone
 import sys
 import os
 
-from .clustering_service import ClusteringPipeline, ClusterProfile
-# Add ml/ directory to path for sibling module access
-_ML_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _ML_DIR not in sys.path:
-    sys.path.insert(0, _ML_DIR)
-
 from session.session_recommender import (
     SessionRecommender, CoOccurrenceMatrix, SequenceBasedRecommender,
     SessionConfig, build_sessions_from_views,
@@ -31,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="KhoaLuan AI Engine",
-    description="Customer Clustering & Product Recommendation API",
+    description="Session-based Product Recommendation API",
     version="2.0.0",
 )
 
@@ -75,18 +70,8 @@ class UserProductInteraction(BaseModel):
     quantity: int = 1
     created_at: Optional[str] = None
 
-# --- Clustering Models ---
-class ClusterRequest(BaseModel):
-    orders: List[OrderData]
-    n_clusters: Optional[int] = 4
-
-class RecommendRequest(BaseModel):
-    cluster_id: int
-    products: List[ProductData]
-    orders: List[OrderData]
-    top_n: Optional[int] = 10
-
 # --- Session Models ---
+
 class SessionViewLog(BaseModel):
     user_id: str
     product_id: str
@@ -115,20 +100,11 @@ class HealthResponse(BaseModel):
 # Singleton instances
 # ============================================================
 
-pipeline = None
 session_rec = None
 # Auto-retrain session model: theo dõi lần train gần nhất + khoảng cách tối thiểu
 # giữa các lần retrain (giây) để không fit lại dồn dập mỗi request.
 _session_last_train_attempt = 0.0
 SESSION_RETRAIN_INTERVAL = 300  # 5 phút — data mới sẽ được học trong vòng 5 phút
-
-
-
-def get_pipeline(n_clusters: int = 4) -> ClusteringPipeline:
-    global pipeline
-    if pipeline is None or pipeline.n_clusters != n_clusters:
-        pipeline = ClusteringPipeline(n_clusters=n_clusters)
-    return pipeline
 
 
 def get_session_recommender(view_logs: List[Dict], force: bool = False):
@@ -234,14 +210,11 @@ async def service_info():
         "service": "KhoaLuan AI Engine",
         "version": "2.0.0",
         "models": {
-            "clustering": {
-                "description": "RFM Analysis + K-Means customer segmentation",
-                "endpoints": ["/cluster/run", "/cluster/recommend", "/cluster/profiles", "/cluster/stats"],
-            },
             "session_based": {
                 "description": "Co-occurrence + Sequence + HSP + RIC (Delianidi et al. 2023) session recommendations",
                 "endpoints": [
-                    "/session/train", "/session/recommend",
+                    "/session/train",
+                    "/session/recommend",
                 ],
                 "strategies": ["cooccurrence", "sequence", "hsp", "ric", "ric_cil", "hybrid", "popularity"],
             },
@@ -250,76 +223,7 @@ async def service_info():
 
 
 # ============================================================
-# Clustering Endpoints (existing, kept intact)
-# ============================================================
-
-@app.post("/cluster/run")
-async def run_clustering(request: ClusterRequest):
-    """Chạy phân cụm khách hàng dựa trên dữ liệu đơn hàng (RFM + K-Means)"""
-    try:
-        logger.info(f"Received clustering request: {len(request.orders)} orders, {request.n_clusters} clusters")
-        orders_data = [
-            {'user_id': o.user_id, 'total_amount': o.total_amount, 'created_at': o.created_at}
-            for o in request.orders
-        ]
-        pipeline = get_pipeline(request.n_clusters)
-        result = pipeline.run(orders_data)
-        return {"success": True, "data": result}
-    except Exception as e:
-        logger.error(f"Clustering failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.post("/cluster/recommend")
-async def get_cluster_recommendations(request: RecommendRequest):
-    """Gợi ý sản phẩm cho một cụm khách hàng"""
-    try:
-        import pandas as pd
-        products_df = pd.DataFrame([p.dict() for p in request.products])
-        orders_data = [
-            {'user_id': o.user_id, 'total_amount': o.total_amount, 'created_at': o.created_at}
-            for o in request.orders
-        ]
-        pipeline = get_pipeline()
-        recommendations = pipeline.get_recommendations(
-            cluster_id=request.cluster_id,
-            products_df=products_df,
-            orders_data=orders_data,
-            top_n=request.top_n,
-        )
-        return {"success": True, "data": recommendations}
-    except Exception as e:
-        logger.error(f"Recommendation failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.get("/cluster/profiles")
-async def get_cluster_profiles():
-    """Lấy thông tin hồ sơ các cụm khách hàng"""
-    profiles = []
-    for cluster_id in range(4):
-        profile = ClusterProfile.get_cluster_profile(cluster_id)
-        profiles.append({'id': cluster_id, **profile})
-    return {"success": True, "data": profiles}
-
-
-@app.get("/cluster/stats")
-async def get_cluster_stats_direct():
-    """Lấy thông tin các cụm khách hàng mặc định"""
-    profiles = []
-    for cluster_id in range(4):
-        profile = ClusterProfile.get_cluster_profile(cluster_id)
-        profiles.append({
-            'id': cluster_id,
-            'name': profile['name'],
-            'description': profile['description'],
-            'color': profile['color'],
-        })
-    return {"success": True, "data": profiles}
-
-
-# ============================================================
-# Session-Based Endpoints (NEW)
+# Session-Based Endpoints
 # ============================================================
 
 @app.post("/session/train")
@@ -394,7 +298,7 @@ async def recommend_session(request: SessionRecommendRequest):
 
 if __name__ == "__main__":
     uvicorn.run(
-        "clustering.api:app",
+        "api:app",
         host="0.0.0.0",
         port=8000,
         reload=True,
