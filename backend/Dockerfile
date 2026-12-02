@@ -17,4 +17,4 @@ RUN chmod +x start.sh
 
 EXPOSE 5000
 
-CMD ["./start.sh"]
+CMD ["/bin/sh", "/app/start.sh"]

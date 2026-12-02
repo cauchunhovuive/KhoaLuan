@@ -18,7 +18,8 @@ router.get('/vnpay/ipn', vnpayIPN);            // Server-to-server (không cần
 
 // ─── MoMo ───────────────────────────────────────────────────
 router.post('/momo/create', protect, createMoMoPayment);
-router.post('/momo/return', momoReturn);       // Redirect từ MoMo (không cần auth)
+router.get('/momo/return', momoReturn);        // MoMo chuyển trình duyệt về bằng GET
+router.post('/momo/return', momoReturn);       // Giữ hỗ trợ cho client cũ
 router.post('/momo/ipn', momoIPN);             // Server-to-server (không cần auth)
 
 // ─── Check Payment Status ───────────────────────────────────

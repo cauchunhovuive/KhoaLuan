@@ -1,0 +1,124 @@
+// ERD: Giỏ hàng và đơn hàng
+// Nguồn: backend/prisma/schema.prisma (PostgreSQL).
+// Sơ đồ khóa luận chỉ hiển thị các cột và quan hệ thuộc nhóm nghiệp vụ này.
+
+Enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPING
+  DELIVERED
+  CANCELLED
+}
+
+Enum PaymentMethod {
+  COD
+  BANKING
+  MOMO
+  VNPAY
+}
+
+Enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+Table User {
+  id text [pk, not null]
+  email text [not null, unique]
+  name text [not null]
+}
+
+Table Product {
+  id text [pk, not null]
+  name text [not null]
+  price "double precision" [not null]
+  stock integer [not null, default: 0]
+}
+
+Table CartItem {
+  id text [pk, not null]
+  userId text [not null]
+  productId text [not null]
+  quantity integer [not null, default: 1]
+
+  indexes {
+    (userId, productId) [unique]
+  }
+}
+
+Table Order {
+  id text [pk, not null]
+  userId text [not null]
+  couponId text
+  status OrderStatus [not null, default: 'PENDING']
+  paymentMethod PaymentMethod [not null, default: 'COD']
+  paymentStatus PaymentStatus [not null, default: 'UNPAID']
+  totalAmount "double precision" [not null]
+  shippingFee "double precision" [not null, default: 0]
+  discountAmount "double precision" [not null, default: 0]
+  finalAmount "double precision" [not null]
+  shippingAddress text [not null]
+  transactionId text
+  paidAt timestamp(3)
+  createdAt timestamp(3) [not null, default: `now()`]
+}
+
+Table OrderItem {
+  id text [pk, not null]
+  orderId text [not null]
+  productId text [not null]
+  quantity integer [not null]
+  price "double precision" [not null]
+}
+
+Table Coupon {
+  id text [pk, not null]
+  code text [not null, unique]
+  type text [not null]
+  value "double precision" [not null]
+  minOrderValue "double precision"
+  maxDiscount "double precision"
+  usageLimit integer
+  usedCount integer [not null, default: 0]
+  perUserLimit integer [not null, default: 1]
+  expiresAt timestamp(3)
+  isActive boolean [not null, default: true]
+  createdById text [not null]
+}
+
+Table CouponUsage {
+  id text [pk, not null]
+  couponId text [not null]
+  userId text [not null]
+  orderId text
+  usedAt timestamp(3) [not null, default: `now()`]
+
+  indexes {
+    (couponId, userId, orderId) [unique]
+  }
+}
+
+Table Refund {
+  id text [pk, not null]
+  orderId text [not null]
+  userId text [not null]
+  reason text [not null]
+  amount "double precision" [not null]
+  status text [not null, default: 'PENDING']
+  createdAt timestamp(3) [not null, default: `now()`]
+  resolvedAt timestamp(3)
+}
+
+Ref: CartItem.userId > User.id
+Ref: CartItem.productId > Product.id
+Ref: Order.userId > User.id
+Ref: Order.couponId > Coupon.id
+Ref: OrderItem.orderId > Order.id
+Ref: OrderItem.productId > Product.id
+Ref: Coupon.createdById > User.id
+Ref: CouponUsage.couponId > Coupon.id
+Ref: CouponUsage.userId > User.id
+Ref: CouponUsage.orderId > Order.id
+Ref: Refund.orderId > Order.id
+Ref: Refund.userId > User.id

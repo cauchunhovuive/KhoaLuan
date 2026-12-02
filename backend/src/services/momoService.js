@@ -140,13 +140,19 @@ async function createPayment({
  * MoMo gửi signature được tạo từ:
  * accessKey + "&" + amount + "&" + extraData + "&" + message + "&" + orderId + "&" + orderInfo + "&" + orderType + "&" + partnerCode + "&" + payType + "&" + requestId + "&" + responseTime + "&" + resultCode + "&" + transId
  * 
- * @param {Object} momoParams - Dữ liệu từ MoMo (req.body)
+ * @param {Object} momoParams - Tham số redirect hoặc nội dung IPN
  * @returns {{ isValid: boolean, data: Object }}
  */
 function verifyReturn(momoParams) {
-  const receivedSignature = momoParams.signature;
-  if (!receivedSignature) {
+  if (!MOMO_PARTNER_CODE || !MOMO_ACCESS_KEY || !MOMO_SECRET_KEY) {
+    return { isValid: false, data: null, error: 'MoMo is not configured' };
+  }
+  const receivedSignature = momoParams?.signature;
+  if (typeof receivedSignature !== 'string' || !receivedSignature) {
     return { isValid: false, data: null, error: 'Missing signature' };
+  }
+  if (momoParams.partnerCode !== MOMO_PARTNER_CODE) {
+    return { isValid: false, data: null, error: 'Invalid partner code' };
   }
 
   // MoMo signature raw string
@@ -162,7 +168,7 @@ function verifyReturn(momoParams) {
     `payType=${momoParams.payType || ''}`,
     `requestId=${momoParams.requestId || ''}`,
     `responseTime=${momoParams.responseTime || ''}`,
-    `resultCode=${momoParams.resultCode || ''}`,
+    `resultCode=${momoParams.resultCode ?? ''}`,
     `transId=${momoParams.transId || ''}`,
   ].join('&');
 
@@ -178,8 +184,8 @@ function verifyReturn(momoParams) {
     data: {
       orderId: momoParams.orderId,
       amount: parseInt(momoParams.amount) || 0,
-      transId: momoParams.transId,
-      resultCode: momoParams.resultCode,
+      transId: momoParams.transId == null ? null : String(momoParams.transId),
+      resultCode: /^-?\d+$/.test(String(momoParams.resultCode)) ? Number(momoParams.resultCode) : null,
       message: momoParams.message,
       payType: momoParams.payType,
       responseTime: momoParams.responseTime,

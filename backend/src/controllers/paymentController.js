@@ -262,9 +262,9 @@ const createMoMoPayment = asyncHandler(async (req, res) => {
 });
 
 // @desc    Xử lý return URL từ MoMo
-// @route   POST /api/payments/momo/return
+// @route   GET /api/payments/momo/return
 const momoReturn = asyncHandler(async (req, res) => {
-  const result = momoService.verifyReturn(req.body);
+  const result = momoService.verifyReturn(req.method === 'GET' ? req.query : req.body);
 
   if (!result.isValid) {
     return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:3000'}/payment/result?success=false&message=Chữ+ký+không+hợp+lệ`);
@@ -275,12 +275,22 @@ const momoReturn = asyncHandler(async (req, res) => {
 
   if (isSuccess) {
     try {
-      await updateOrderPayment(data.orderId, {
-        paymentMethod: 'MOMO',
-        paymentStatus: 'PAID',
-        transactionNo: data.transId,
-        transactionId: data.transId,
+      const order = await prisma.order.findUnique({
+        where: { id: data.orderId },
+        select: { finalAmount: true, paymentStatus: true },
       });
+      if (!order || Math.round(order.finalAmount) !== data.amount || order.paymentStatus === 'REFUNDED') {
+        return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:3000'}/payment/result?success=false`);
+      }
+
+      if (order.paymentStatus === 'UNPAID') {
+        await updateOrderPayment(data.orderId, {
+          paymentMethod: 'MOMO',
+          paymentStatus: 'PAID',
+          transactionNo: data.transId,
+          transactionId: data.transId,
+        });
+      }
 
       logger.info(`MoMo payment success: order ${data.orderId}, trans ${data.transId}`);
 
@@ -313,8 +323,8 @@ const momoIPN = asyncHandler(async (req, res) => {
         return res.status(200).json({ error: 'Order not found' });
       }
 
-      if (order.paymentStatus === 'PAID') {
-        return res.status(204).send(); // Already confirmed
+      if (order.paymentStatus !== 'UNPAID' || Math.round(order.finalAmount) !== result.data.amount) {
+        return res.status(204).send();
       }
 
       await updateOrderPayment(result.data.orderId, {

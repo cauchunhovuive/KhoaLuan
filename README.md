@@ -1,669 +1,245 @@
-# 🛒 KhoaLuan — Hệ thống Thương mại Điện tử 3 Nhánh + ML Gợi ý
+# KhoaLuan — Website thương mại điện tử tích hợp gợi ý sản phẩm cá nhân hóa
 
-**Đề tài:** Hệ thống thương mại điện tử với 3 nhánh người dùng (Admin, Đối tác kinh doanh, Khách hàng) kết hợp **ML Recommendation Engine** gồm 2 mô hình:
+KhoaLuan là dự án khóa luận xây dựng website mua sắm với ba vai trò: khách hàng, đối tác bán hàng và quản trị viên. Phần gợi ý sản phẩm sử dụng chuỗi lượt xem trong phiên truy cập để đề xuất sản phẩm ngay trên trang chi tiết.
 
-- **Phân cụm khách hàng** — RFM + K-Means
-- **Gợi ý theo phiên (Session-based)** — Co-occurrence + Sequence Prediction + HSP/RIC
+- [Tính năng](#tính-năng)
+- [Kiến trúc và công nghệ](#kiến-trúc-và-công-nghệ)
+- [Chạy bằng Docker](#chạy-bằng-docker)
+- [Chạy từng thành phần](#chạy-từng-thành-phần)
+- [Gợi ý sản phẩm theo phiên](#gợi-ý-sản-phẩm-theo-phiên)
+- [API chính](#api-chính)
+- [Cấu trúc và dữ liệu dự án](#cấu-trúc-và-dữ-liệu-dự-án)
+- [Xử lý lỗi thường gặp](#xử-lý-lỗi-thường-gặp)
 
----
+## Tính năng
 
-## 📋 Mục lục
+| Vai trò | Chức năng |
+| --- | --- |
+| **Khách vãng lai** | Xem và tìm kiếm sản phẩm, lọc theo danh mục, xem trang cửa hàng, xem Flash Sale và nhận gợi ý dựa trên sản phẩm đã xem trong phiên. |
+| **Khách hàng** | Đăng ký và đăng nhập, quản lý hồ sơ và địa chỉ giao hàng, thêm sản phẩm vào giỏ, áp dụng mã giảm giá, đặt hàng, theo dõi đơn, yêu cầu hoàn trả, đánh giá sản phẩm, theo dõi cửa hàng và nhắn tin với đối tác. |
+| **Đối tác bán hàng** | Đăng ký cửa hàng và chờ duyệt, quản lý thông tin cửa hàng và sản phẩm, xử lý đơn hàng có sản phẩm của mình, xem doanh thu, quản lý mã giảm giá, phản hồi đánh giá và nhắn tin với khách hàng. |
+| **Quản trị viên** | Theo dõi thống kê, quản lý người dùng, xét duyệt đối tác, quản lý danh mục, sản phẩm và đơn hàng, xử lý hoàn trả và vi phạm, cấu hình banner, mã giảm giá, Flash Sale và xem nhật ký hoạt động. |
 
-- [👥 Tài khoản mặc định](#-tài-khoản-mặc-định)
-- [🏗️ Kiến trúc tổng quan](#️-kiến-trúc-tổng-quan)
-- [🚀 Hướng dẫn chạy](#-hướng-dẫn-chạy)
-- [👥 3 Nhánh người dùng](#-3-nhánh-người-dùng)
-- [🧪 ML Engine](#-ml-engine)
-- [🧰 Công nghệ sử dụng](#-công-nghệ-sử-dụng)
-- [📁 Cấu trúc thư mục](#-cấu-trúc-thư-mục)
-- [🔌 API Endpoints](#-api-endpoints)
-- [💨 Hiệu suất & Tối ưu](#-hiệu-suất--tối-ưu)
-- [🗄️ Database Schema](#️-database-schema)
-- [🎨 Thiết kế giao diện](#-thiết-kế-giao-diện)
-- [✨ Tính năng nổi bật](#-tính-năng-nổi-bật)
+Website hỗ trợ đặt hàng với COD, chuyển khoản ngân hàng, MoMo và VNPay. Đăng nhập bằng Google và thanh toán qua các cổng bên ngoài cần cấu hình riêng.
 
----
+## Kiến trúc và công nghệ
 
-## 👥 Tài khoản mặc định
-
-### Mật khẩu chung
-
-| Nhóm | Mật khẩu |
-|------|---------|
-| 🔴 **Admin** | `admin123` |
-| 🟡 **Partner** | `partner123` |
-| 🟢 **Customer** | `customer123` |
-
-### 🔴 Admin (1)
-
-| Email | Tên | Ghi chú |
-|-------|-----|---------|
-| admin@khoaluan.com | Admin KhoaLuan | Quyền quản trị toàn hệ thống |
-
-### 🟡 Partner (8)
-
-| # | Email | Tên | Cửa hàng | Đã duyệt | Số SP |
-|---|-------|-----|---------|:--------:|:-----:|
-| 1 | partner1@shop.com | Nguyễn Văn Kinh Doanh | **Shop Điện Tử ABC** — Điện thoại, laptop | ✅ | 12 |
-| 2 | partner2@fashion.com | Trần Thị Thời Trang | **Fashion House XYZ** — Thời trang nam nữ | ✅ | 9 |
-| 3 | partner3@new.com | Lê Thị Mới | **Cửa hàng mới** | ✅ | 0 |
-| 4 | partner4@sport.com | Phạm Văn Thể Thao | **Sports Zone Việt Nam** — Thể thao, gym | ✅ | 11 |
-| 5 | partner5@beauty.com | Trần Thị Đẹp | **Beauty House** — Mỹ phẩm, skincare | ✅ | 11 |
-| 6 | partner6@pet.com | Lê Văn Pet | **Pet Mart Việt Nam** — Thú cưng | ✅ | 10 |
-| 7 | partner7@furniture.com | Hoàng Thị Nội Thất | **Nội Thất Xinh** — Nội thất | ✅ | 11 |
-| 8 | partner8@mebebe.com | Nguyễn Văn Bé | **Mẹ & Bé Shop** — Mẹ & bé | ✅ | 10 |
-
-### 🟢 Customer (15)
-
-| # | Email | Tên | Ghi chú |
-|---|-------|-----|---------|
-| 1 | customer1@test.com | Nguyễn Văn A | Có lịch sử mua hàng — VIP |
-| 2 | customer2@test.com | Trần Thị B | Có lịch sử mua hàng |
-| 3 | customer3@test.com | Lê Văn C | Có lịch sử mua hàng |
-| 4 | customer4@test.com | Phạm Thị D | Cần Thơ |
-| 5 | customer5@test.com | Hoàng Văn E | Nha Trang |
-| 6 | customer6@test.com | Đỗ Thị F | Huế |
-| 7 | customer7@test.com | Vũ Văn G | Buôn Ma Thuột |
-| 8 | customer8@test.com | Đặng Thị H | Vinh |
-| 9 | customer9@test.com | Bùi Văn K | Quy Nhơn |
-| 10 | customer10@test.com | Lý Thị L | Thái Nguyên |
-| 11 | customer11@test.com | Mai Văn M | Hạ Long |
-| 12 | customer12@test.com | Tạ Thị N | Phan Thiết |
-| 13 | customer13@test.com | Đinh Văn P | Rạch Giá |
-| 14 | customer14@test.com | Lương Thị Q | Tuy Hòa |
-| 15 | customer15@test.com | Trịnh Văn R | Sóc Trăng |
-
-> **Tổng:** 1 Admin + 8 Partner (8 đã duyệt) + 15 Customer = **24 người dùng**
-
----
-
-## 🏗️ Kiến trúc tổng quan
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                     Frontend Web (React + Vite + Tailwind)             │
-│                  http://localhost:3000                                 │
-├────────────────────────────────────────────────────────────────────────┤
-│              Backend API (Node.js + Express + Prisma ORM)              │
-│                  http://localhost:5000                                 │
-├────────────────────┬───────────────────────────────────────────────────┤
-│   ML Service       │    Database & Cache                               │
-│   (Python/FastAPI) │    PostgreSQL 15 + Redis 7                        │
-│   http://localhost:8000                                               │
-└────────────────────┴───────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    Browser["Trình duyệt"] --> Web["Frontend · React và Vite"]
+    Web -->|"REST API /api"| API["Backend · Node.js và Express"]
+    API -->|"Prisma ORM"| DB[("PostgreSQL")]
+    API -->|"Bộ nhớ đệm"| Cache[("Redis")]
+    API -->|"Lượt xem và chuỗi sản phẩm"| ML["Dịch vụ gợi ý · Python và FastAPI"]
+    API <-->|"Xác thực và thanh toán"| External["Google OAuth · MoMo · VNPay"]
 ```
 
-Hệ thống gồm **5 Docker services**: `postgres`, `redis`, `backend`, `ml-service`, `frontend`.
+| Thành phần | Công nghệ và trách nhiệm |
+| --- | --- |
+| **Frontend Web** | React 18, Vite, Tailwind CSS, Redux Toolkit và React Router. Hiển thị khu vực mua sắm, kênh đối tác và trang quản trị. |
+| **Backend API** | Node.js, Express và Prisma. Chứa các mô-đun nghiệp vụ, xử lý xác thực JWT, phân quyền, đơn hàng, thanh toán và giao tiếp với dịch vụ gợi ý. |
+| **Dịch vụ gợi ý** | Python 3.11, FastAPI, Uvicorn và pandas. Học từ lịch sử lượt xem do Backend gửi và xếp hạng sản phẩm cho phiên hiện tại. |
+| **Lưu trữ** | PostgreSQL 15 cho dữ liệu nghiệp vụ. Redis 7 lưu đệm một số truy vấn sản phẩm và danh sách sản phẩm tương tự, phổ biến. |
+| **Triển khai cục bộ** | Docker Compose khai báo năm dịch vụ: `frontend`, `backend`, `ml-service`, `postgres` và `redis`. |
 
-### Dữ liệu mẫu (seed)
+Backend là một ứng dụng Express chứa nhiều mô-đun nghiệp vụ. Dịch vụ gợi ý chạy thành tiến trình riêng và nhận yêu cầu HTTP từ Backend. Trong môi trường phát triển, Vite chuyển tiếp `/api` đến Backend.
 
-| Mục | Số lượng | Ghi chú |
-|-----|:--------:|---------|
-| 👤 Users | 24 | 1 Admin + 8 Partner + 15 Customer |
-| 📁 Danh mục | 10 | Điện thoại, Laptop, Thời trang, Gia dụng, Sách, Mỹ phẩm, Thể thao, Thú cưng, Nội thất, Mẹ&Bé |
-| 📦 Sản phẩm | 101 | Có biến thể (size, màu, dung lượng) |
-| 📋 Đơn hàng | 51 | Trạng thái: PENDING → DELIVERED |
-| ⭐ Đánh giá | 200 | Kèm phản hồi từ partner |
-| 👁️ Product Views | 281 | Cho Session-based Recommendations |
-| 📌 Gợi ý SP | 30 | Recommendations cá nhân hóa |
-| 🏷️ Mã giảm giá | 22 | PERCENTAGE + FIXED |
-| 🎯 Phân cụm | 9 | Cluster + Rules cho RFM |
-| 🔔 Thông báo | 8 | Hệ thống + đơn hàng |
+## Chạy bằng Docker
 
----
-
-## 🚀 Hướng dẫn chạy
-
-### Yêu cầu
-- Docker & Docker Compose
-
-### Chạy với Docker (khuyến nghị)
+Cần Git và Docker có Compose. Mở terminal tại thư mục chứa `docker-compose.yml`.
 
 ```bash
-# Clone dự án
-git clone <url>
+git clone https://github.com/cauchunhovuive/KhoaLuan.git
 cd KhoaLuan
-
-# Khởi động tất cả services
-docker-compose up -d
-
-# Kiểm tra logs backend đã seed xong chưa
-docker-compose logs -f backend
-# Khi thấy "✅ Khởi động hoàn tất!" là có thể dùng được
 ```
 
-Sau khi chạy:
+### 1. Cấu hình biến môi trường
 
-| URL | Mô tả |
-|-----|-------|
-| http://localhost:3000 | 🖥️ Frontend Web |
-| http://localhost:5000 | ⚙️ Backend API |
-| http://localhost:5000/api/health | Health check |
-| http://localhost:8000 | 🤖 ML Service |
-| http://localhost:8000/docs | 📚 ML API Docs (Swagger) |
+Tạo tệp `.env` ở thư mục gốc. Nếu đã có tệp, đối chiếu các biến dưới đây với cấu hình hiện tại. Các giá trị mẫu dành cho cơ sở dữ liệu mới dùng để phát triển hoặc trình diễn.
 
-> **Lưu ý:** Seed chỉ chạy 1 lần khi chưa có dữ liệu. Nếu muốn seed lại, dùng script bên dưới.
+```dotenv
+NODE_ENV=development
+PORT=5000
+FRONTEND_URL=http://localhost:3000
+VITE_API_URL=/api
 
-### Seed lại toàn bộ dữ liệu
+POSTGRES_DB=khoaluan
+POSTGRES_USER=khoaluan
+POSTGRES_PASSWORD=khoaluan_dev_password
+DATABASE_URL=postgresql://khoaluan:khoaluan_dev_password@postgres:5432/khoaluan?schema=public
+REDIS_URL=redis://redis:6379
+ML_SERVICE_URL=http://ml-service:8000
+
+JWT_SECRET=replace-with-a-random-access-secret
+JWT_REFRESH_SECRET=replace-with-a-different-random-refresh-secret
+JWT_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=30d
+```
+
+Thay hai giá trị JWT bằng hai chuỗi ngẫu nhiên khác nhau. Các trường trong `DATABASE_URL` phải khớp với cấu hình PostgreSQL. Trong Docker, dùng tên dịch vụ `postgres`, `redis` và `ml-service` để các container kết nối với nhau.
+
+| Tích hợp tùy chọn | Biến cấu hình |
+| --- | --- |
+| **Google OAuth** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`. Callback khi chạy cục bộ là `http://localhost:5000/api/auth/google/callback`. |
+| **VNPay** | `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `VNP_URL`, `VNP_RETURN_URL`, `VNP_IPN_URL`. |
+| **MoMo** | `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_API_URL`, `MOMO_REDIRECT_URL`, `MOMO_IPN_URL`. |
+
+Có thể bỏ qua các biến tích hợp bên ngoài khi chỉ chạy demo bằng email và COD. Các callback và IPN thanh toán cần trỏ đến đúng route Backend. IPN do máy chủ đối tác gửi nên địa chỉ cấu hình phải truy cập được từ dịch vụ thanh toán.
+
+### 2. Khởi động hệ thống
 
 ```bash
-# Đặt DB về trạng thái rỗng & seed toàn bộ (4 scripts)
-docker exec khoaluan-backend sh -c "
-  npx prisma db push --force-reset --accept-data-loss &&
-  node prisma/seed.js &&
-  node prisma/seed-full.js &&
-  node prisma/seed-new-models.js &&
-  node prisma/seed-ml-test.js
-"
+docker compose up --build -d
+docker compose ps
+docker compose logs -f backend ml-service
 ```
 
-### Kiểm tra nhanh
+Khi khởi động, [`backend/start.sh`](backend/start.sh) đợi PostgreSQL, chạy `prisma db push` và nạp dữ liệu mẫu trước khi mở API. Cấu hình Compose hiện tại phục vụ phát triển và trình diễn. Hãy dùng cơ sở dữ liệu riêng vì quy trình khởi động có bước nạp dữ liệu mẫu.
+
+| Thành phần | Địa chỉ từ máy đang chạy Docker |
+| --- | --- |
+| Website | [http://localhost:3000](http://localhost:3000) |
+| Kiểm tra Backend | [http://localhost:5000/api/health](http://localhost:5000/api/health) |
+| Kiểm tra FastAPI | [http://localhost:8000/health](http://localhost:8000/health) |
+| Swagger UI của FastAPI | [http://localhost:8000/docs](http://localhost:8000/docs) |
+| PostgreSQL | `localhost:5432` |
+| Redis | `localhost:6379` |
+
+Dừng hệ thống bằng `docker compose down`. Lệnh này giữ lại volume dữ liệu PostgreSQL.
+
+### Tài khoản trình diễn
+
+Các tài khoản dưới đây được tạo bởi [`backend/prisma/seed.js`](backend/prisma/seed.js) khi nạp dữ liệu mẫu. Chỉ dùng các tài khoản này trong môi trường phát triển.
+
+| Vai trò | Email | Mật khẩu demo | Khu vực |
+| --- | --- | --- | --- |
+| Khách hàng | `customer1@test.com` | `customer123` | `/` |
+| Đối tác đã duyệt | `partner1@shop.com` | `partner123` | `/partner` |
+| Quản trị viên | `admin@khoaluan.com` | `admin123` | `/admin` |
+
+## Chạy từng thành phần
+
+Cần Node.js, npm và Python 3.11 trên máy, cùng PostgreSQL và Redis đang chạy. Mở mỗi thành phần trong một terminal riêng từ thư mục gốc của dự án.
+
+**Backend.** Trong `backend/`, tạo `.env` từ [`.env.example`](backend/.env.example) nếu chưa có. Đặt `DATABASE_URL` và `REDIS_URL` theo địa chỉ truy cập từ máy. Nếu dùng các cổng cục bộ mặc định, máy chủ trong hai URL là `localhost:5432` và `localhost:6379`. Đặt `ML_SERVICE_URL=http://localhost:8000` và cấu hình hai JWT secret.
 
 ```bash
-# Health check
-curl http://localhost:5000/api/health
-
-# Đăng nhập admin
-TOKEN=$(curl -s -X POST http://localhost:5000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@khoaluan.com","password":"admin123"}' \
-  | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).data.token))")
-
-# ML Health
-curl -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/ml/health
-
-# Chạy bộ test ML (health, info, train session, , trending, recommend)
-docker exec khoaluan-backend sh -c "node prisma/test-ml-all.js"
+cd backend
+npm ci
+npm run prisma:generate
+npm run prisma:push
+npm run prisma:seed
+npm run dev
 ```
 
-### Chạy ML Service riêng (không dùng Docker)
+Lệnh `prisma:seed` nạp dữ liệu mẫu cơ bản. Để có dữ liệu lượt xem cho demo gợi ý, chạy thêm `node prisma/seed-full.js`, `node prisma/seed-new-models.js` và `node prisma/seed-ml-test.js` theo thứ tự từ `backend/` trên cơ sở dữ liệu demo.
+
+**Dịch vụ gợi ý.** Từ thư mục gốc, chạy trong môi trường Python 3.11, ưu tiên môi trường ảo.
 
 ```bash
 cd backend/ml
-pip install -r requirements.txt
-uvicorn .api:app --host 0.0.0.0 --port 8000 --reload
+python -m pip install -r requirements.txt
+python -m uvicorn clustering.api:app --host 127.0.0.1 --port 8000
 ```
 
----
+**Frontend.** Tạo `frontend/.env` từ [`frontend/.env.example`](frontend/.env.example) nếu cần tùy chỉnh. Mặc định Vite chuyển tiếp `/api` đến `http://localhost:5000`.
 
-## 👥 3 Nhánh người dùng
-
-| Nhánh | Vai trò | Mô tả |
-|-------|---------|-------|
-| 🔴 **Admin** | `ADMIN` | Quản trị hệ thống (không quản lý đơn hàng — partner tự xử lý) |
-| 🟡 **Đối tác kinh doanh** | `PARTNER` | Đăng bán sản phẩm, tự duyệt & xử lý đơn hàng của shop mình |
-| 🟢 **Khách hàng** | `CUSTOMER` | Mua sắm, đánh giá, theo dõi đơn hàng |
-
-### 🔴 Admin — Quản trị viên
-
-Admin có toàn quyền quản lý hệ thống qua dashboard. **Admin không quản lý đơn hàng** — mỗi partner tự xử lý đơn hàng của shop mình.
-
-| Module | Mô tả |
-|--------|-------|
-| 📊 **Dashboard** | Thống kê tổng quan (người dùng, sản phẩm, đối tác, danh mục) |
-| 📦 **Quản lý sản phẩm** | CRUD sản phẩm, lọc, tìm kiếm, phân trang (10/trang) |
-| 🏷️ **Quản lý danh mục** | CRUD danh mục sản phẩm |
-| 👥 **Quản lý người dùng** | Xem, sửa, phân quyền người dùng (10/trang) |
-| 🤝 **Quản lý đối tác** | Phê duyệt / từ chối đối tác mới đăng ký |
-| 🎯 **Phân cụm khách hàng** | Tạo nhóm, chạy phân cụm K-Means/RFM qua ML Service |
-| 🧪 **Kiểm tra ML** | Chạy tự động các bước: health, train session, , trending, recommend |
-| 🏆 **Mã giảm giá** | CRUD mã giảm giá, theo dõi lượt sử dụng (10/trang) |
-| 🖼️ **Banner** | Quản lý banner trang chủ (vị trí, link, màu nền) |
-| ⚡ **Flash Sale** | Tạo sự kiện flash sale, thêm/xóa sản phẩm |
-| 💰 **Hoàn tiền** | Xử lý yêu cầu hoàn tiền từ khách hàng (10/trang) |
-| 🚨 **Vi phạm** | Xử lý báo cáo vi phạm shop/sản phẩm (10/trang) |
-| 📝 **Audit Log** | Xem lịch sử hành động quan trọng (10/trang) |
-| 🔔 **Thông báo** | Xem thông báo hệ thống (poll 30s) |
-| ⚙️ **Cài đặt** | Cấu hình hệ thống (tên site, phí ship, ...) |
-
-### 🟡 Đối tác kinh doanh (Partner)
-
-Partner có không gian riêng với các tính năng — **tự xử lý đơn hàng của shop mình**:
-
-| Tính năng | Mô tả |
-|-----------|-------|
-| 📝 **Đăng ký đối tác** | Đăng ký với thông tin cửa hàng (tên, mô tả, MST, địa chỉ KD) |
-| ✅ **Chờ phê duyệt** | Admin phê duyệt trước khi có thể bán hàng |
-| 📊 **Dashboard đối tác** | Thống kê sản phẩm, đơn hàng, doanh thu |
-| 📈 **Doanh thu theo tháng** | Biểu đồ doanh thu, top sản phẩm bán chạy |
-| 📦 **Quản lý sản phẩm** | CRUD sản phẩm của riêng mình (10/trang) |
-| 📋 **Quản lý đơn hàng** | Xem & xử lý đơn hàng có chứa sản phẩm của mình (10/trang) |
-| 🚚 **Cập nhật trạng thái** | Xác nhận → Đang giao → Đã giao |
-| ⭐ **Quản lý đánh giá** | Xem và phản hồi đánh giá sản phẩm (10/trang) |
-| 🏆 **Mã giảm giá** | Tạo mã giảm giá riêng cho shop (10/trang) |
-| 💬 **Chat với khách hàng** | Trao đổi trực tiếp với khách hàng |
-| ✏️ **Cập nhật hồ sơ** | Sửa thông tin cửa hàng |
-
-### 🟢 Khách hàng (Customer)
-
-| Tính năng | Mô tả |
-|-----------|-------|
-| 🔐 **Đăng nhập bằng Google** | OAuth 2.0 qua Passport.js, tự động tạo tài khoản |
-| 🔐 **Đăng ký / Đăng nhập thông minh** | Nhập email → check tồn tại → đăng nhập hoặc đăng ký inline trên 1 form |
-| 🔐 **JWT 15 phút** | Access token ngắn hạn + auto-refresh, bảo mật tối ưu |
-| 🔍 **Tìm kiếm & duyệt** | Sản phẩm theo danh mục, giá, đánh giá, tìm kiếm (10/trang) |
-| 🏷️ **Bộ lọc thông minh** | Mùa hè, Mới nhất, Bán chạy, Đánh giá cao, AI Đề xuất (có active state) |
-| 🛒 **Giỏ hàng** | Thêm, sửa, xóa sản phẩm trong giỏ |
-| 💳 **Đặt hàng** | Thanh toán COD / Banking / MoMo / VNPAY |
-| 📋 **Theo dõi đơn hàng** | PENDING → CONFIRMED → SHIPPING → DELIVERED (10/trang) |
-| 🎫 **Kho voucher** | Xem & lưu mã giảm giá, sao chép mã, lọc theo loại |
-| 🎫 **Áp dụng mã giảm giá** | Nhập mã giảm giá khi đặt hàng |
-| 👥 **Theo dõi shop** | Theo dõi / bỏ theo dõi cửa hàng yêu thích |
-| ⭐ **Đánh giá sản phẩm** | Đánh giá và xem phản hồi từ người bán |
-| 📍 **Địa chỉ giao hàng** | Quản lý nhiều địa chỉ giao hàng |
-| 💬 **Chat với shop (Floating)** | Widget chat nổi — trò chuyện trực tiếp với shop mọi lúc |
-| 💰 **Yêu cầu hoàn tiền** | Gửi yêu cầu hoàn tiền cho đơn đã giao |
-| 🚨 **Báo cáo vi phạm** | Báo cáo shop/sản phẩm vi phạm |
-| 🚚 **Xác nhận đã nhận hàng** | Xác nhận đã nhận được hàng |
-| 🔄 **Mua lại** | Thêm lại sản phẩm từ đơn cũ vào giỏ hàng |
-| 🎯 **Gợi ý cá nhân hóa** | Sản phẩm gợi ý dựa trên nhóm khách hàng |
-
----
-
-## 🧪 ML Engine
-
-ML Service chạy riêng biệt với backend (Python + FastAPI) và chỉ gồm **2 mô hình**: phân cụm khách hàng (K-Means) và gợi ý theo phiên (Session-based).
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Backend (Node.js)                             │
-│  mlService.js → callML() → proxy request → fetch(60s timeout)    │
-├─────────────────────────────────────────────────────────────────┤
-│                    ML Service (Python FastAPI)                   │
-│  ┌───────────────────────────┐  ┌───────────────────────────┐    │
-│  │      Session-based        │  │        Clustering         │    │
-│  │  Co-occurrence            │  │          RFM              │    │
-│  │  Sequence Prediction      │  │       + K-Means           │    │
-│  │  HSP · RIC                │  │                           │    │
-│  │  (từ 281 product views)   │  │      4 clusters           │    │
-│  └───────────────────────────┘  └───────────────────────────┘    │
-└─────────────────────────────────────────────────────────────────┘
+```bash
+cd frontend
+npm ci
+npm run dev
 ```
 
-### ML Endpoints (FastAPI)
+Lệnh `npm run build` trong `frontend/` tạo bản build ở `frontend/dist/`. Khi phục vụ bản build, cấu hình máy chủ web chuyển các đường dẫn của React Router về `index.html` và chuyển `/api` đến Backend, hoặc đặt `VITE_API_URL` phù hợp trước khi build.
 
-| Endpoint | Mô tả | Auth | Thời gian |
-|----------|-------|:----:|:---------:|
-| `GET /` | Health check | Public | ~2ms |
-| `GET /health` | Health check chi tiết | Public | ~2ms |
-| `GET /info` | Thông tin service & models | Public | ~2ms |
-| `POST /cluster/run` | Chạy phân cụm K-Means + RFM | ADMIN | ~200ms |
-| `POST /cluster/recommend` | Gợi ý sản phẩm theo cụm | — | ~50ms |
-| `GET /cluster/profiles` | Xem profile các cụm đã train | — | ~2ms |
-| `GET /cluster/stats` | Thống kê phân bố cụm | — | ~2ms |
-| `POST /session/train` | Huấn luyện Session-based model | ADMIN | ~20ms |
-| `POST /session/recommend` | Gợi ý theo phiên (auto-train) | Public | ~80ms |
+## Gợi ý sản phẩm theo phiên
 
-### Thuật toán
+1. Khi người dùng mở trang chi tiết sản phẩm, Frontend cập nhật chuỗi sản phẩm đã xem trong `sessionStorage` và ghi lượt xem vào bảng `ProductView` qua API. Với khách vãng lai, trình duyệt gửi một mã khách riêng để tách lịch sử tương tác.
+2. Backend đọc tối đa 10.000 lượt xem gần nhất từ PostgreSQL. Dịch vụ Python sắp xếp lượt xem theo người dùng và thời gian, bắt đầu phiên mới khi hai lượt liên tiếp cách nhau **hơn 30 phút**, và giữ các phiên có ít nhất hai lượt xem để học quan hệ giữa sản phẩm.
+3. Dịch vụ gợi ý giữ mô hình trong bộ nhớ và cần ít nhất năm phiên hợp lệ để huấn luyện. Khi đã có mô hình, cơ chế cập nhật tự động kiểm tra dữ liệu mới theo khoảng tối thiểu 300 giây.
+4. Giao diện trang chi tiết mặc định gọi **HSP**. HSP xếp hạng theo hai sản phẩm gần nhất (`P2`), rồi bổ sung theo sản phẩm gần nhất (`P1`) và độ phổ biến (`P0`). **RIC** xếp hạng dựa trên sản phẩm cùng xuất hiện trong các phiên và cập nhật điểm theo chuỗi lượt xem. API cũng hỗ trợ `ric_cil`, `cooccurrence`, `sequence`, `hybrid` và `popularity`.
+5. Backend bổ sung tên, giá và ảnh cho các sản phẩm được đề xuất. Khi API Express trả danh sách gợi ý rỗng, trang chi tiết gọi API sản phẩm tương tự để lấy các mặt hàng cùng danh mục.
 
-| Model | Kỹ thuật |
-|-------|----------|
-| **Clustering** | RFM Analysis (Recency, Frequency, Monetary) + K-Means (silhouette score để chọn số cụm) |
-| **Session-based** | Co-occurrence Matrix, Sequence Prediction (Markov chain), HSP, RIC (forgetting factor α), RIC-CIL, Popularity fallback |
+Tham khảo phương pháp HSP và RIC trong bài [Session-Based Recommendations for e-Commerce with Graph-Based Data Modeling](https://doi.org/10.3390/app13010394) của Delianidi và cộng sự (2023).
 
-### Chiến lược gợi ý theo phiên
+Tên route `/recommendations/personalized` được giữ để phục vụ trang chủ. Hiện route này trả sản phẩm phổ biến còn hàng, xếp theo lượt bán và điểm đánh giá. Gợi ý dựa trên chuỗi sản phẩm đã xem được thực hiện qua `/api/ml/session/recommend`. Các route `/api/clusters` và trường dữ liệu liên quan vẫn còn trong Backend cho chức năng quản trị cũ.
 
-Trường `strategy` trong `POST /session/recommend`:
+## API chính
 
-| Strategy | Mô tả |
-|----------|-------|
-| `hybrid` *(mặc định)* | Kết hợp co-occurrence + sequence |
-| `cooccurrence` | Chỉ dựa trên ma trận đồng xuất hiện trong phiên |
-| `sequence` | Dựa trên dự đoán chuỗi hành vi (Markov) |
-| `hsp` | Hybrid Session Pattern |
-| `ric` | Item-based RIC với forgetting factor `alpha` (0.1–0.9, mặc định 0.3) |
-| `ric_cil` | RIC + thông tin phiên hiện tại |
-| `popularity` | Fallback theo độ phổ biến |
+Backend dùng tiền tố `/api`. Với route cần đăng nhập, gửi header `Authorization: Bearer <token>`. `POST /api/auth/login` trả access token ở `data.token` và refresh token ở `data.refreshToken`.
 
-Tham số tuỳ chọn khác: `top_n`, `exclude_session_items` (không gợi ý lại sản phẩm khách đang xem trong phiên).
+| Nhóm | Endpoint tiêu biểu | Quyền truy cập |
+| --- | --- | --- |
+| Xác thực | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/auth/me` | Đăng ký, đăng nhập và làm mới token dùng thông tin xác thực tương ứng. `/me` cần access token. |
+| Danh mục và sản phẩm | `GET /api/categories`, `GET /api/products`, `GET /api/products/slug/:slug`, `POST /api/products/:id/view` | Công khai. API ghi lượt xem nhận JWT tùy chọn hoặc `guestId`. |
+| Giỏ hàng | `GET /api/cart`, `POST /api/cart`, `PUT /api/cart/:productId`, `DELETE /api/cart/:productId` | Đăng nhập. |
+| Đơn hàng | `GET /api/orders`, `POST /api/orders`, `GET /api/orders/:id`, `PUT /api/orders/:id/cancel` | Đăng nhập và có quyền truy cập đơn hàng. |
+| Địa chỉ và mã giảm giá | `GET /api/addresses`, `POST /api/addresses`, `GET /api/coupons/available`, `POST /api/coupons/validate` | Đăng nhập. |
+| Đánh giá và tin nhắn | `GET /api/reviews/product/:productId`, `POST /api/reviews`, `GET /api/chat/conversations` | Xem đánh giá công khai. Gửi đánh giá và xem hội thoại cần đăng nhập. |
+| Thanh toán | `POST /api/payments/momo/create`, `POST /api/payments/vnpay/create`, `GET /api/payments/status/:orderId` | Đăng nhập và có quyền truy cập đơn hàng. |
+| Gợi ý | `POST /api/ml/session/recommend`, `GET /api/recommendations/similar/:productId`, `GET /api/recommendations/trending`, `GET /api/recommendations/personalized` | Công khai, riêng `/personalized` cần đăng nhập. |
+| Đối tác | `POST /api/partner/register`, `GET /api/partner/dashboard`, `GET /api/partner/products`, `GET /api/partner/orders` | Đăng ký công khai. Các endpoint nghiệp vụ cần vai trò `PARTNER`. |
+| Quản trị | `GET /api/dashboard/stats`, `GET /api/users`, `GET /api/partner/admin/all`, `GET /api/orders/admin/all`, `GET /api/audit` | Vai trò `ADMIN`. |
 
-### Cơ chế auto-train
+Xem danh sách nhóm route trong [`backend/src/routes/index.js`](backend/src/routes/index.js). Các route cập nhật và quyền truy cập cụ thể nằm trong từng tệp route.
 
-UI gọi `/session/recommend` liên tục; backend ML tự kiểm tra dữ liệu mới và chỉ fit lại model khi cần (throttle tối đa 5 phút/lần). Admin có thể bấm **Huấn luyện Session** để force train lại ngay từ `POST /session/train` (hoặc `POST /api/ml/session/train` qua Node).
+**FastAPI nội bộ.** Dịch vụ Python cung cấp `GET /health`, `GET /info`, `POST /session/train` và `POST /session/recommend` trên cổng 8000. Base URL và tên trường JSON khác với API Express: Express nhận `sessionItems`, `topN`, `excludeSessionItems`, còn FastAPI nhận `session_items`, `top_n`, `exclude_session_items`. Backend tự chuyển đổi và gửi dữ liệu lịch sử. Route huấn luyện được gọi trực tiếp ở FastAPI.
 
----
+### Kiểm tra nhanh
 
-## 🧰 Công nghệ sử dụng
+Sau khi chạy hệ thống, mở PowerShell và kiểm tra hai dịch vụ:
 
-| Layer | Công nghệ |
-|-------|-----------|
-| **Frontend Web** | React 18 + Vite + Redux Toolkit + Tailwind CSS + React Router + Recharts + Chart.js + react-hot-toast + react-icons + Fontsource Geist |
-| **Frontend Components** | LazyImage (IntersectionObserver + blur-up), ChatFloating (chat với shop), CouponsPage (voucher + save), code splitting (React.lazy), chunk optimization (Vite manualChunks) |
-| **Backend API** | Node.js + Express.js + Prisma ORM + JWT + bcryptjs + ioredis + Winston + Morgan + Helmet + express-rate-limit + Joi |
-| **ML Service** | Python + FastAPI + scikit-learn (K-Means, RFM, StandardScaler) + NumPy + Pandas + Uvicorn |
-| **Database** | PostgreSQL 15 (Alpine) |
-| **Cache** | Redis 7 (Alpine) với ioredis |
-| **Xác thực** | JWT (access token 15 phút + refresh token 30 ngày) + Google OAuth 2.0 (Passport.js) |
-| **Container** | Docker + Docker Compose (5 services) |
-| **Security** | Helmet + CORS + Rate Limiter + Input Validation (Joi) |
-
----
-
-## 📁 Cấu trúc thư mục
-
-```
-KHOALUAN/
-├── backend/                              # Backend API (Node.js + Express + Prisma)
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── start.sh                          # Startup: push schema → seed ×4
-│   ├── src/
-│   │   ├── app.js                        # Express entry + middleware
-│   │   ├── config/
-│   │   │   ├── database.js               # Prisma client singleton
-│   │   │   ├── redis.js                  # Redis cache (cacheGet, cacheSet, cacheDel)
-│   │   │   └── logger.js                 # Winston logger
-│   │   ├── controllers/
-│   │   │   ├── authController.js         # Đăng ký, đăng nhập, refresh token, logout
-│   │   │   ├── productController.js      # CRUD, featured, slug, Redis cache
-│   │   │   ├── categoryController.js     # CRUD danh mục
-│   │   │   ├── orderController.js        # Tạo đơn, hủy, cập nhật, mua lại, coupon
-│   │   │   ├── cartController.js         # Giỏ hàng (thêm, sửa, xóa, clear)
-│   │   │   ├── partnerController.js      # Register, dashboard, products, orders
-│   │   │   ├── userController.js         # User CRUD, follow/unfollow shop
-│   │   │   ├── reviewController.js       # Đánh giá, phản hồi, thống kê
-│   │   │   ├── addressController.js      # Địa chỉ giao hàng
-│   │   │   ├── couponController.js       # Mã giảm giá (CRUD, validate, apply)
-│   │   │   ├── bannerController.js       # Banner trang chủ
-│   │   │   ├── flashSaleController.js    # Flash sale
-│   │   │   ├── refundController.js       # Hoàn tiền
-│   │   │   ├── violationController.js    # Vi phạm
-│   │   │   ├── chatController.js         # Chat khách hàng ↔ shop
-│   │   │   ├── dashboardController.js    # Thống kê admin
-│   │   │   ├── clusterController.js      # Phân cụm khách hàng
-│   │   │   ├── recommendationController.js # Gợi ý (personalized, trending, similar)
-│   │   │   ├── notificationController.js # Thông báo
-│   │   │   ├── settingsController.js     # Cài đặt hệ thống
-│   │   │   ├── mlController.js           # ML: Session, Health
-│   │   │   └── auditController.js        # Audit log
-│   │   ├── routes/
-│   │   │   ├── index.js                  # Route aggregator
-│   │   │   ├── ml.js                     # ML endpoints (session, health)
-│   │   │   └── ... (auth, products, orders, cart, categories...)
-│   │   ├── middleware/
-│   │   │   ├── auth.js                   # JWT protect + restrictTo
-│   │   │   ├── errorHandler.js           # Global error handler
-│   │   │   ├── rateLimiter.js            # Rate limiting
-│   │   │   └── validate.js               # Joi validation
-│   │   ├── services/
-│   │   │   └── mlService.js              # ML client (proxy → Python, 60s timeout)
-│   │   └── utils/
-│   │       ├── AppError.js
-│   │       └── asyncHandler.js
-│   ├── prisma/
-│   │   ├── schema.prisma                 # 20+ models
-│   │   ├── seed.js                       # Dữ liệu gốc (admin, partners, customers)
-│   │   ├── seed-full.js                  # Dữ liệu mở rộng (8 partners, 101 products)
-│   │   ├── seed-new-models.js            # Banners, flash sales, refunds, violations...
-│   │   ├── seed-ml-test.js               # 281 product views, orders cho ML
-│   │   └── test-ml-all.js                # Auto-test các endpoint ML
-│   └── ml/                               # ML Service (Python)
-│       ├── Dockerfile.ml
-│       ├── requirements.txt
-│       ├── /
-│       │   ├── api.py                    # FastAPI endpoints:  + session
-│       │   ├── _service.py     # RFM + K-Means
-│       │   └── __init__.py
-│       └── session/
-│           ├── session_recommender.py     # Co-occurrence + Sequence + HSP/RIC
-│           └── __init__.py
-│
-├── frontend/                             # Frontend Web (React + Vite + Tailwind)
-│   ├── Dockerfile
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js                    # Vite proxy /api → backend
-│   ├── tailwind.config.js                # Custom theme
-│   ├── postcss.config.js
-│   └── src/
-│       ├── main.jsx                      # Entry (Geist font + global CSS)
-│       ├── index.css                     # Tailwind + animations
-│       ├── App.jsx                       # Router (3 nhánh + ML routes)
-│       ├── store/
-│       │   ├── index.js                  # Redux store
-│       │   ├── authSlice.js              # JWT refresh
-│       │   ├── cartSlice.js              # Giỏ hàng
-│       │   ├── productSlice.js           # Sản phẩm
-│       │   ├── settingsSlice.js          # Cài đặt
-│       │   ├── notificationSlice.js      # Thông báo (poll 30s)
-│       │   └── uiSlice.js                # UI state
-│       ├── services/
-│       │   ├── api.js                    # Axios + JWT interceptor
-│       │   └── sessionRecommender.js     # Client gọi /ml/session/recommend
-│       ├── components/
-│       │   ├── Layout/ (Navbar, Footer, MainLayout, AdminLayout, PartnerLayout)
-│       │   └── common/ (ProductCard, LoadingSpinner, BannerSlider, Pagination, ChatFloating, LazyImage)
-│       └── pages/
-│           ├── admin/ (15 trang: Dashboard, ML Test, Clusters...)
-│           ├── partner/ (7 trang: Dashboard, Products, Orders...)
-│           ├── auth/ (LoginPage, RegisterPage, GoogleCallbackPage)
-│           └── ... (Home, Products, Cart, Checkout, Orders...)
-│
-├── docker-compose.yml                    # 5 services
-├── .gitignore
-└── README.md
+```powershell
+Invoke-RestMethod 'http://localhost:5000/api/health'
+Invoke-RestMethod 'http://localhost:8000/health'
+(Invoke-RestMethod 'http://localhost:5000/api/ml/health').data.healthy
 ```
 
----
+Để kiểm tra gợi ý trên giao diện, mở website với dữ liệu demo, xem lần lượt vài sản phẩm và quan sát khu vực gợi ý ở cuối trang chi tiết sản phẩm. Để kiểm tra một API có phân quyền bằng Postman, đăng nhập tại `POST /api/auth/login`, lấy `data.token` rồi gửi token đến `GET /api/auth/me`.
 
-## 🔌 API Endpoints
+Để gọi gợi ý theo phiên qua API Express, lấy ID sản phẩm từ danh sách rồi gửi chuỗi theo đúng thứ tự người dùng đã xem:
 
-> Prefix: `/api`
+```powershell
+$api = 'http://localhost:5000/api'
+$catalog = Invoke-RestMethod "$api/products?limit=2"
+$session = @{
+  sessionItems = @($catalog.data.products | ForEach-Object { $_.id })
+  topN = 5
+  strategy = 'hsp'
+  excludeSessionItems = $true
+} | ConvertTo-Json -Compress
 
-### Auth
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| POST | `/auth/register` | Đăng ký khách hàng | Public |
-| POST | `/auth/login` | Đăng nhập | Public |
-| POST | `/auth/check-email` | Kiểm tra email đã tồn tại (dùng cho inline register) | Public |
-| GET | `/auth/google` | Đăng nhập bằng Google (redirect) | Public |
-| GET | `/auth/google/callback` | Google OAuth callback | Public |
-| POST | `/auth/refresh` | Refresh token | Public |
-| POST | `/auth/logout` | Đăng xuất (xóa refresh token) | Protected |
-| GET | `/auth/me` | Thông tin user (+ partner fields) | Protected |
-| PUT | `/auth/profile` | Cập nhật profile | Protected |
-
-### Products
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| GET | `/products` | Danh sách (pagination, filter theo category/price/rating/search/sort/partner) | Public |
-| GET | `/products/featured` | Sản phẩm bán chạy (top 8, kèm partner) | Public |
-| GET | `/products/slug/:slug` | Chi tiết theo slug (kèm partner, reviews) | Public |
-| GET | `/products/:id` | Chi tiết theo ID (Redis cache) | Public |
-| POST | `/products` | Thêm sản phẩm | ADMIN/PARTNER |
-| PUT | `/products/:id` | Cập nhật (partner chỉ SP của mình) | ADMIN/PARTNER |
-| DELETE | `/products/:id` | Xóa (soft delete) | ADMIN/PARTNER |
-
-### Orders
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| POST | `/orders` | Tạo đơn hàng (từ giỏ, có coupon) | Protected |
-| GET | `/orders` | Đơn hàng của tôi (filter status, 10/trang) | Protected |
-| GET | `/orders/:id` | Chi tiết | Protected |
-| PUT | `/orders/:id/status` | Cập nhật trạng thái | ADMIN/PARTNER |
-| PUT | `/orders/:id/cancel` | Hủy đơn (khi PENDING) | Protected |
-| PUT | `/orders/:id/confirm` | Xác nhận đã nhận hàng | Protected |
-| POST | `/orders/:id/rebuy` | Mua lại | Protected |
-
-### ML — Session-Based
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| POST | `/ml/session/recommend` | Gợi ý theo phiên (auto-train; hỗ trợ `strategy`, `topN`) | Public |
-| POST | `/ml/session/train` | Huấn luyện Session model | ADMIN |
-| GET | `/ml/health` | ML Service health | Public |
-
-### ML — Clustering (gọi qua Node → Python)
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| GET | `/clusters` | Danh sách nhóm (kèm rules) | ADMIN |
-| GET | `/clusters/stats` | Thống kê phân bố nhóm | ADMIN |
-| GET | `/clusters/:id` | Chi tiết nhóm (kèm users) | ADMIN |
-| POST | `/clusters` | Tạo nhóm | ADMIN |
-| PUT | `/clusters/:id` | Sửa nhóm | ADMIN |
-| DELETE | `/clusters/:id` | Xóa nhóm | ADMIN |
-| POST | `/clusters/run` | Chạy phân cụm (gọi ML service) | ADMIN |
-
-### Recommendations
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| GET | `/recommendations/personalized` | Gợi ý cá nhân (dựa trên cluster) | Protected |
-| GET | `/recommendations/trending` | Sản phẩm thịnh hành (Redis cache) | Public |
-| GET | `/recommendations/similar/:productId` | Sản phẩm tương tự (cùng category) | Public |
-| GET | `/recommendations/cluster/:clusterId` | Gợi ý theo nhóm | ADMIN |
-
-### Partner
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| POST | `/partner/register` | Đăng ký đối tác (chờ duyệt) | Public |
-| GET | `/partner/dashboard` | Dashboard đối tác | PARTNER |
-| GET | `/partner/revenue` | Doanh thu theo tháng + top sản phẩm | PARTNER |
-| GET | `/partner/products` | Sản phẩm của partner | PARTNER |
-| POST | `/partner/products` | Thêm sản phẩm mới | PARTNER |
-| GET | `/partner/orders` | Đơn hàng có SP của partner (10/trang) | PARTNER |
-| PUT | `/partner/orders/:id/status` | Cập nhật trạng thái đơn | PARTNER |
-| GET | `/partner/admin/all` | Danh sách đối tác (admin) | ADMIN |
-| PUT | `/partner/admin/:id/approve` | Duyệt/từ chối đối tác | ADMIN |
-
-### Users
-| Method | Endpoint | Mô tả | Auth |
-|--------|----------|-------|:----:|
-| GET | `/users` | Danh sách người dùng (10/trang) | ADMIN |
-| GET | `/users/:id` | Chi tiết (kèm đơn hàng gần đây) | ADMIN |
-| PUT | `/users/:id` | Sửa người dùng | ADMIN |
-| DELETE | `/users/:id` | Vô hiệu hóa người dùng | ADMIN |
-| POST | `/users/follow` | Theo dõi shop | Protected |
-| GET | `/users/follow` | Cửa hàng đã theo dõi | Protected |
-| DELETE | `/users/follow/:partnerId` | Bỏ theo dõi shop | Protected |
-
-### Cart, Reviews, Coupons, Chat, Addresses...
-*(Xem thêm trong code)*
-
----
-
-## 💨 Hiệu suất & Tối ưu
-
-### Code Splitting (Route-based)
-
-```jsx
-// Lazy load admin/partner pages — chỉ tải khi cần
-const DashboardPage = React.lazy(() => import('./pages/admin/DashboardPage'));
-const ProductsManagePage = React.lazy(() => import('./pages/admin/ProductsManagePage'));
-// ... 25+ pages được lazy load
-<Suspense fallback={<RouteFallback />}>
-  {/* Admin/Partner routes */}
-</Suspense>
+Invoke-RestMethod "$api/ml/session/recommend" -Method Post -ContentType 'application/json' -Body $session
 ```
 
-### Chunk Optimization (Vite)
+## Cấu trúc và dữ liệu dự án
 
-```js
-// vendor-charts: recharts (chỉ load khi vào Dashboard)
-// vendor-icons: react-icons (tree-shaken, cacheable)
-chunkSizeWarningLimit: 600
-```
+| Đường dẫn | Nội dung |
+| --- | --- |
+| [`frontend/src/`](frontend/src/) | Trang React, thành phần giao diện, Redux store và các hàm gọi API. |
+| [`backend/src/`](backend/src/) | Express API, routes, controllers, middleware và tích hợp các dịch vụ. |
+| [`backend/prisma/`](backend/prisma/) | Schema PostgreSQL, sơ đồ DBML và các script nạp dữ liệu mẫu. |
+| [`backend/ml/`](backend/ml/) | Ứng dụng FastAPI và thuật toán gợi ý theo phiên. |
+| [`docker-compose.yml`](docker-compose.yml) | Cấu hình các container, mạng nội bộ và volume PostgreSQL. |
+| [`report/src/`](report/src/) | Nội dung các chương của báo cáo khóa luận. |
+| [`KhoaLuan-UseCase.vpp`](KhoaLuan-UseCase.vpp) | Sơ đồ ca sử dụng trong Visual Paradigm. |
 
-### Lazy Image Loading
+[Schema Prisma](backend/prisma/schema.prisma) hiện có 28 mô hình dữ liệu. Các nhóm chính gồm tài khoản và địa chỉ (`User`, `Address`), danh mục và sản phẩm (`Category`, `Product`, `ProductVariant`), giao dịch (`CartItem`, `Order`, `OrderItem`, `Coupon`, `Refund`) và dữ liệu tương tác (`ProductView`). [`backend/prisma/schema.dbml`](backend/prisma/schema.dbml) là bản mô hình hóa để xem sơ đồ quan hệ.
 
-`LazyImage` component với:
-- **IntersectionObserver** (rootMargin: 200px) — chỉ tải khi gần viewport
-- **Skeleton shimmer** (`skeleton-bg`) — placeholder trong lúc load
-- **Blur-up transition** — `blur-md → blur-0` + `scale-105 → scale-100` (700ms)
-- **Loading spinner** — indicator khi đang tải
-- **SVG placeholder** — khi thiếu ảnh
+Hai notebook đọc [`sql.csv`](sql.csv) từ thư mục gốc. Chạy chúng bằng Jupyter với các thư viện ở phần import của từng notebook.
 
----
+- [`phan_tich_du_lieu_data.ipynb`](phan_tich_du_lieu_data.ipynb) phân tích chất lượng dữ liệu, lượt xem và các phiên, rồi xuất [`df_sessions.csv`](df_sessions.csv).
+- [`phan_tich_hanh_vi_san_pham.ipynb`](phan_tich_hanh_vi_san_pham.ipynb) phân tích hành vi xem lại, mẫu thời gian, timestamp trùng và sản phẩm cùng xuất hiện trong phiên.
 
-## 🗄️ Database Schema (20+ Models)
+## Xử lý lỗi thường gặp
 
-```prisma
-enum UserRole { CUSTOMER | ADMIN | PARTNER }
-enum OrderStatus { PENDING | CONFIRMED | SHIPPING | DELIVERED | CANCELLED }
-enum PaymentMethod { COD | BANKING | MOMO | VNPAY }
-enum PaymentStatus { UNPAID | PAID | REFUNDED }
+| Hiện tượng | Cách kiểm tra |
+| --- | --- |
+| ML báo `Could not import module "api"` | Build lại dịch vụ bằng `docker compose up --build -d ml-service` để dùng entrypoint `clustering.api:app`. Nếu chạy riêng, đứng trong `backend/ml/` trước khi chạy Uvicorn. |
+| Backend không kết nối được PostgreSQL | Đối chiếu `DATABASE_URL` với cấu hình PostgreSQL. Dùng `postgres` trong container và `localhost` khi kết nối từ máy. Nếu đã có volume, PostgreSQL dùng thông tin tài khoản đã khởi tạo trong volume đó. |
+| Backend có thông báo khởi động nhưng bảng hoặc dữ liệu mẫu bị thiếu | Đọc log của `prisma db push` và các script seed. Dòng cuối của script khởi động có thể xuất hiện dù một bước trước đó báo lỗi. |
+| Trang chi tiết chỉ có sản phẩm tương tự | Kiểm tra `/api/ml/health`, dữ liệu `ProductView` và log dịch vụ gợi ý. Mô hình cần ít nhất năm phiên hợp lệ để huấn luyện lần đầu. |
+| Google đăng nhập không thành công | Kiểm tra cặp khóa OAuth, đảm bảo callback đã đăng ký giống `GOOGLE_CALLBACK_URL` và `FRONTEND_URL` trỏ đúng website. |
+| Postman trả 404 cho `POST /api/ml/session/train` | Dùng `POST http://localhost:8000/session/train` khi cần gọi trực tiếp. Một số script cũ trong `backend/prisma/` vẫn tham chiếu đường dẫn Express đã bỏ. |
 
-User (role: ADMIN | PARTNER | CUSTOMER)
-  ├── partner fields: storeName, storeDescription, taxCode, businessAddress
-  ├── isApproved, approvedAt (PARTNER approval)
-  ├── clusterId → Cluster (customer segmentation)
-  ├── totalSpent, orderCount, lastPurchaseAt (RFM metrics)
-  ├── → products (as PARTNER), → orders (as CUSTOMER)
-  ├── → reviews, cartItems, wishlistItems, addresses
-  ├── → refunds, auditLogs, conversations, messages
-  ├── → following (shops followed), followers
-  └── → couponsCreated, recommendations
-
-Product → Category, partnerId?
-  ├── variants[] (ProductVariant: color, size, storage...)
-  └── flashSaleProducts[] (FlashSaleProduct)
-
-Order → User, coupon?
-  ├── orderItems[] → Product
-  ├── refunds[]
-  └── conversations[] (linked order chat)
-
-ProductView → User, Product (cho Session-based Recommendations)
-Cluster → clusterRules[] (metricName, minValue, maxValue)
-  └── users[]
-Recommendation → User?, Cluster?, Product (score, reason)
-```
-
----
-
-## 🎨 Thiết kế giao diện
-
-- **Font:** Geist Sans (premium, hiện đại)
-- **Màu sắc:** `primary` (xanh dương #2563eb) — chủ đạo, `emerald` (#059669) — partner
-- **Hiệu ứng:** Glass effect, skeleton loading, stagger fade-in, scale-in, shimmer
-- **Responsive:** Mobile & desktop
-- **Premium components:** Stats cards gradient, notification dropdown (poll 30s), collapsible sidebar, staggered list animations, product card premium
-- **Phân trang:** 10 items/trang trên tất cả danh sách
-- **Custom Tailwind theme:** primary 50-900, surface, ink, premium shadows
-
-### Giao diện ML (Vietsub toàn bộ)
-
-| Trang admin | Ngôn ngữ |
-|-------------|:--------:|
-| Phân cụm khách hàng | 🇻🇳 Tiếng Việt |
-| Kiểm tra ML tự động | 🇻🇳 Tiếng Việt |
-
----
-
-## ✨ Tính năng nổi bật
-
-1. **3 nhánh người dùng** — Admin, Partner, Customer với quyền riêng biệt
-2. **Partner tự xử lý đơn hàng** — Admin không quản lý đơn hàng
-3. **8 partner shops** — 8 shop với sản phẩm riêng theo từng danh mục
-4. **Google OAuth Login** — Đăng nhập bằng Google, tự động tạo user nếu chưa tồn tại
-5. **Inline Email Registration** — Nhập email → check tồn tại → đăng nhập hoặc hiện form đăng ký ngay trên trang login
-6. **JWT 15 phút** — Access token hết hạn sau 15 phút, tự động refresh, bảo mật cao hơn
-7. **Session-based Recommendation** — Co-occurrence + Sequence Prediction + HSP/RIC trên 281 product views
-8. **Auto-Train ML** — Tự động train session model trước khi recommend (throttle 5 phút)
-9. **ML Test Suite** — Tự động kiểm tra các bước ML, báo cáo chi tiết từng bước
-10. **Phân cụm khách hàng** — K-Means + RFM qua ML Service riêng, chọn số cụm bằng silhouette score
-11. **Gợi ý cá nhân hóa** — Dựa trên nhóm khách hàng + lịch sử mua hàng
-12. **Flash Sale** — Sự kiện giảm giá có thời gian, quản lý số lượng
-13. **Mã giảm giá** — 22 mã PERCENTAGE/FIXED, có hạn, theo người dùng
-14. **Chat** — Giữa khách hàng và shop (poll-based, widget nổi)
-15. **Follow shop** — Theo dõi cửa hàng yêu thích
-16. **Hoàn tiền & Vi phạm** — Quy trình xử lý khiếu nại
-17. **Audit Log** — Ghi lại mọi hành động quan trọng
-18. **Thông báo realtime** — Poll 30s cho admin
-19. **Redis Caching** — Cache sản phẩm, gợi ý, trending
-20. **Rate Limiting** — Giới hạn request
-21. **Premium UI toàn diện** — Geist font, glass effects (glass-island), double-bezel cards, skeleton shimmer, stagger animations, custom cubic-bezier transitions
-22. **Phân trang đồng bộ** — 10 items/trang
-23. **Floating Chat Widget** — Glass-morphism panel, luôn sẵn sàng trên mọi trang
-24. **Lazy Image Loading** — IntersectionObserver + blur-up transition, skeleton placeholder
-25. **Code Splitting** — React.lazy() cho 25+ admin/partner routes, Suspense fallback
-26. **Chunk Optimization** — Tách recharts/react-icons thành chunk riêng, tăng cache hit
-27. **Vietsub toàn bộ Admin ML** — ML Test, Clusters tiếng Việt
-28. **Kho voucher cho user** — Trang /coupons với tab Tất cả/Đã lưu, lọc theo loại, copy mã, đếm ngược hết hạn, skeleton loading
-29. **Avatar upload** — Chọn ảnh → FileReader base64 → dispatch updateProfile, validate file type & size, spinner loading
-30. **Order stats realtime** — Tổng đơn, hoàn thành, đã huỷ từ API, dùng pagination.total chính xác
-31. **HomePage filter pills** — Mùa hè, Mới nhất, Bán chạy, Đánh giá cao, AI Đề xuất — kết nối API sorting thật
-32. **PartnerLayout frame** — max-w-7xl container giới hạn hiển thị trên màn hình rộng
-33. **Loading skeleton cho CouponsPage** — FullPageSkeleton với hero + tabs + filters + card shimmer
-
----
-
-*Đồ án tốt nghiệp — Hệ thống thương mại điện tử 3 nhánh với ML Recommendation Engine (K-Means + Session-based)*
+Giữ `.env` và khóa dịch vụ bên ngoài trên máy chạy ứng dụng. Khi chia sẻ mã nguồn, dùng thông số mẫu thay cho thông tin xác thực đang sử dụng.
