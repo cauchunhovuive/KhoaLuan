@@ -222,7 +222,6 @@ Invoke-RestMethod "$api/ml/session/recommend" -Method Post -ContentType 'applica
 | [`backend/ml/`](backend/ml/) | Ứng dụng FastAPI và thuật toán gợi ý theo phiên. |
 | [`docker-compose.yml`](docker-compose.yml) | Cấu hình các container, mạng nội bộ và volume PostgreSQL. |
 | [`report/src/`](report/src/) | Nội dung các chương của báo cáo khóa luận. |
-| [`KhoaLuan-UseCase.vpp`](KhoaLuan-UseCase.vpp) | Sơ đồ ca sử dụng trong Visual Paradigm. |
 
 [Schema Prisma](backend/prisma/schema.prisma) hiện có 28 mô hình dữ liệu. Các nhóm chính gồm tài khoản và địa chỉ (`User`, `Address`), danh mục và sản phẩm (`Category`, `Product`, `ProductVariant`), giao dịch (`CartItem`, `Order`, `OrderItem`, `Coupon`, `Refund`) và dữ liệu tương tác (`ProductView`). [`backend/prisma/schema.dbml`](backend/prisma/schema.dbml) là bản mô hình hóa để xem sơ đồ quan hệ.
 

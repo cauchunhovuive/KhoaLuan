@@ -50,5 +50,10 @@ backend/ml/datasets/yoochoose/*
 # Docker volumes
 postgres_data/
 
-# PowerPoint lock files
-~$*.pptx
+# Office lock files & temp files
+~$*
+~WRL*.tmp
+*.tmp
+
+# Visual Paradigm backup files
+*.vpp.bak_*
