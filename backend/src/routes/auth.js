@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const passport = require('passport');
+const { passport, googleAuthEnabled } = require('../config/passport');
 const { register, login, refresh, getMe, updateProfile, logout, changePassword, checkEmail, googleCallback } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 
@@ -15,6 +15,12 @@ router.put('/profile', protect, updateProfile);
 router.put('/change-password', protect, changePassword);
 
 // ─── Google OAuth ───
+router.get(['/google', '/google/callback'], (req, res, next) => {
+  if (googleAuthEnabled) return next();
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+  res.redirect(`${frontendUrl}/login?error=google_unavailable`);
+});
+
 // Bước 1: Redirect user đến Google consent screen
 // Hỗ trợ redirect_uri cho mobile app (qua state param)
 router.get('/google', (req, res, next) => {

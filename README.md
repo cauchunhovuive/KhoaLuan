@@ -80,7 +80,7 @@ Thay hai giá trị JWT bằng hai chuỗi ngẫu nhiên khác nhau. Các trư�
 
 | Tích hợp tùy chọn | Biến cấu hình |
 | --- | --- |
-| **Google OAuth** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`. Callback khi chạy cục bộ là `http://localhost:5000/api/auth/google/callback`. |
+| **Google OAuth** | Đặt `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` trong `.env` ở thư mục gốc hoặc trong `backend/.env`. Với Docker cục bộ, thêm `http://localhost:5000/api/auth/google/callback` vào **Authorized redirect URIs** của OAuth client. Khi triển khai, đặt `GOOGLE_CALLBACK_URL` trong môi trường triển khai thành URL callback công khai của backend và đặt `FRONTEND_URL` thành URL của website. |
 | **VNPay** | `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `VNP_URL`, `VNP_RETURN_URL`, `VNP_IPN_URL`. |
 | **MoMo** | `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_API_URL`, `MOMO_REDIRECT_URL`, `MOMO_IPN_URL`. |
 

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight, FiUser, FiPhone, FiAlertCircle, FiCheckCircle } from 'react-icons/fi';
 import { FcGoogle } from 'react-icons/fc';
 import { checkEmail, loginUser, registerUser, clearError } from '../../store/authSlice';
 import toast from 'react-hot-toast';
+import api from '../../services/api';
+import ConfirmPasswordField from './ConfirmPasswordField';
 
 const LoginPage = () => {
   const [step, setStep] = useState('login'); // login | register
@@ -13,6 +15,8 @@ const LoginPage = () => {
   const [checking, setChecking] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const googleError = searchParams.get('error');
   const { loading, error, isAuthenticated } = useSelector((state) => state.auth);
 
   // Nếu đã đăng nhập thì redirect về trang chủ
@@ -189,15 +193,8 @@ const LoginPage = () => {
                       <span className="bg-white px-3 text-ink-tertiary">hoặc tiếp tục với</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const apiUrl = import.meta.env.VITE_API_URL;
-                      const backendUrl = apiUrl?.startsWith('http')
-                        ? apiUrl.replace(/\/api$/, '')
-                        : 'http://localhost:5000';
-                      window.location.href = `${backendUrl}/api/auth/google`;
-                    }}
+                  <a
+                    href={api.getUri({ url: '/auth/google' })}
                     className="w-full flex items-center justify-center space-x-3 py-3 px-4 border-2 border-gray-200 rounded-xl
                       hover:border-gray-300 hover:bg-gray-50 active:bg-gray-100 transition-all duration-200 group"
                   >
@@ -205,7 +202,14 @@ const LoginPage = () => {
                     <span className="text-sm font-medium text-ink-secondary group-hover:text-ink transition-colors">
                       Google
                     </span>
-                  </button>
+                  </a>
+                  {['google_unavailable', 'google_auth_failed', 'auth_failed'].includes(googleError) && (
+                    <p role="alert" className="mt-3 text-sm text-red-600">
+                      {googleError === 'google_unavailable'
+                        ? 'Đăng nhập Google hiện chưa được cấu hình. Bạn có thể đăng nhập bằng email.'
+                        : 'Đăng nhập Google chưa thành công. Vui lòng thử lại.'}
+                    </p>
+                  )}
                 </div>
 
                 <p className="text-center text-sm text-ink-secondary mt-6">
@@ -285,6 +289,8 @@ const LoginPage = () => {
                       />
                     </div>
                   </div>
+
+                  <ConfirmPasswordField password={formData.password} />
 
                   <button type="submit" disabled={loading} className="btn-primary w-full py-3 group">
                     <span className="flex items-center justify-center space-x-2">

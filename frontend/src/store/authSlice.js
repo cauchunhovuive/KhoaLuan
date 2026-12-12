@@ -125,6 +125,7 @@ const authSlice = createSlice({
       // Fetch current user
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.user = action.payload;
+        state.token = localStorage.getItem('token');
         state.isAuthenticated = true;
       })
       .addCase(fetchCurrentUser.rejected, (state) => {

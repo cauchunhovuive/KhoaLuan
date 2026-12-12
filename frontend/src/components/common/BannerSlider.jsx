@@ -65,7 +65,7 @@ const BannerSlider = () => {
               <span className="w-1.5 h-1.5 bg-green-400 rounded-full mr-2 animate-pulse-soft" />
               Hệ thống gợi ý thông minh
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.1] tracking-tight mb-6 text-balance">
+            <h1 className="hero-title text-4xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight mb-6 text-balance">
               Mua Sắm Thông Minh
               <span className="block text-primary-200 mt-2">Với Gợi Ý Cá Nhân Hóa</span>
             </h1>

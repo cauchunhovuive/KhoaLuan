@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { FiUser, FiMail, FiLock, FiPhone, FiArrowRight, FiShoppingBag, FiFileText, FiMapPin, FiTag } from 'react-icons/fi';
 import { registerUser, fetchCurrentUser, clearError } from '../../store/authSlice';
 import api from '../../services/api';
+import ConfirmPasswordField from './ConfirmPasswordField';
 import toast from 'react-hot-toast';
 
 const RegisterPage = () => {
@@ -129,13 +130,15 @@ const RegisterPage = () => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-ink-secondary mb-1.5">Mật khẩu *</label>
+                <label htmlFor="password" className="block text-sm font-medium text-ink-secondary mb-1.5">Mật khẩu *</label>
                 <div className="relative group">
                   <FiLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" />
-                  <input type="password" name="password" value={formData.password} onChange={handleChange}
+                  <input id="password" type="password" name="password" autoComplete="new-password" value={formData.password} onChange={handleChange}
                     placeholder="••••••••" className="input-field pl-10" required minLength={6} />
                 </div>
               </div>
+
+              <ConfirmPasswordField password={formData.password} />
 
               {/* Partner fields */}
               {isPartner && (

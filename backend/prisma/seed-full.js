@@ -2,7 +2,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
-const { getProductImage, getProductImages } = require('./seed-images');
+const { getProductImage, getProductImages } = require('./product-images');
 
 const prisma = new PrismaClient();
 
@@ -236,7 +236,7 @@ async function main() {
           description: `Sản phẩm ${p.name} chất lượng cao, chính hãng. Giá tốt nhất thị trường.`,
           price: p.price,
           discountPrice: p.discountPrice,
-        images: [getProductImage(p.slug, p.category?.slug || 'do-gia-dung')],
+        images: [getProductImage(p.slug)],
           stock: p.stock,
           soldCount: p.soldCount,
           rating: p.rating,
@@ -299,7 +299,7 @@ async function main() {
           description: `Sản phẩm ${p.name} chất lượng cao, chính hãng. Giá tốt nhất thị trường.`,
           price: p.price,
           discountPrice: p.discountPrice,
-        images: [getProductImage(p.slug, p.category?.slug || 'do-gia-dung')],
+        images: [getProductImage(p.slug)],
           stock: p.stock,
           soldCount: p.soldCount,
           rating: p.rating,

@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+h1.hero-title {
+  font-family: Arial, Roboto, sans-serif;
+  line-height: 1.25;
+}
+
 @layer base {
   * {
     margin: 0;
